@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
-import { ADMIN_COOKIE, canChangeAdminPassword, changeAdminPassword, createAdminSession, hasAdminPassword, isAdminAuthenticated, verifyAdminPassword } from '../../../../lib/admin-auth';
+import { ADMIN_COOKIE, canChangeAdminPassword, changeAdminPassword, createAdminSession, hasAdminPassword, isAdminAuthenticated, verifyAdminPassword, warmAdminCredential } from '../../../../lib/admin-auth';
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
+  if (!authenticated) {
+    void warmAdminCredential();
+  }
   return NextResponse.json({ authenticated, canChangePassword: canChangeAdminPassword() });
 }
 
