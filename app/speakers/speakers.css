@@ -353,3 +353,35 @@
     font-size: 2.3vw;
   }
 }
+
+@keyframes speaker-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.speaker-skel {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: speaker-shimmer 1.4s ease-in-out infinite;
+}
+
+.speaker-card-skel {
+  pointer-events: none;
+}
+
+.speaker-skel-line {
+  height: 12px;
+  width: 78%;
+  margin: 12px auto 0;
+  border-radius: 999px;
+}
+
+.speaker-skel-line--sm {
+  height: 9px;
+  width: 54%;
+  margin-top: 7px;
+}

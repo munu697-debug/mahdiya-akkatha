@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../lib/admin-auth';
+import { invalidateCache } from '../../../lib/cache';
 import { createRegistration, PASS_CATALOG, readRegistrations } from '../../../lib/registrations';
 
 const VALID_OCCUPATIONS = new Set([
@@ -11,9 +12,13 @@ const VALID_OCCUPATIONS = new Set([
 
 const VALID_WORKSHOPS = new Set(['Workshop 1', 'Workshop 2']);
 
-export async function GET() {
+export async function GET(request) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get('fresh') === '1') {
+    invalidateCache('registrations');
   }
   const items = await readRegistrations();
   return NextResponse.json({ registrations: items });

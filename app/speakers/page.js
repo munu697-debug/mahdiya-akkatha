@@ -55,8 +55,14 @@ export default function SpeakersPage() {
       </div>
       <section className={`speakers-live-section ${filtered.length === 0 ? 'is-empty' : ''}`} aria-label="Festival speakers">
         {loading ? (
-          <div className="speakers-empty-card">
-            <p>Loading speakers...</p>
+          <div className="speakers-live-grid" aria-busy="true" aria-label="Loading speakers">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <article key={idx} className="speaker-card speaker-card-skel" aria-hidden="true">
+                <div className="speaker-avatar speaker-skel" />
+                <div className="speaker-skel speaker-skel-line" />
+                <div className="speaker-skel speaker-skel-line speaker-skel-line--sm" />
+              </article>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="speakers-empty-card">

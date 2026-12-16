@@ -174,6 +174,7 @@
 }
 
 .adm-btn-primary,
+.adm-btn-pdf,
 .adm-btn-ghost,
 .adm-btn-danger-ghost {
   border-radius: 999px;
@@ -185,12 +186,30 @@
   border: 1px solid #cbd5e1;
   background: #fff;
   color: #1e293b;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
 .adm-btn-primary {
   background: #123de0;
   border-color: #123de0;
   color: #fff;
+}
+
+.adm-btn-pdf {
+  background: #ff3d1b;
+  border-color: #ff3d1b;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(255, 61, 27, 0.22);
+}
+
+.adm-btn-pdf:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(255, 61, 27, 0.3);
+}
+
+.adm-btn-pdf:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .adm-btn-danger-ghost {
@@ -680,4 +699,60 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Skeleton loaders */
+@keyframes adm-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.adm-skel {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: adm-shimmer 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.adm-skel-line {
+  height: 12px;
+  width: 100%;
+}
+
+.adm-skel-line--sm {
+  height: 10px;
+  width: 62%;
+  margin-top: 6px;
+}
+
+.adm-skel-pill {
+  height: 24px;
+  width: 96px;
+  border-radius: 999px;
+}
+
+.adm-skel-circle {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+}
+
+.adm-skel-thumb {
+  width: 100%;
+  aspect-ratio: 1.22;
+  border-radius: 0;
+}
+
+.adm-stat-skel {
+  min-height: 104px;
+  justify-content: space-between;
+}
+
+.adm-stat-skel .adm-skel-num {
+  height: 28px;
+  width: 56px;
 }

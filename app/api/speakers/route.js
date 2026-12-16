@@ -1,11 +1,22 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../lib/admin-auth';
 import { isB2Configured, uploadDataUrlToB2 } from '../../../lib/b2';
+import { invalidateCache } from '../../../lib/cache';
 import { createSpeaker, readSpeakers, SPEAKER_COLORS } from '../../../lib/speakers';
 
-export async function GET() {
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const fresh = searchParams.get('fresh') === '1';
+  if (fresh) {
+    invalidateCache('speakers');
+  }
   const speakers = await readSpeakers();
-  return NextResponse.json({ speakers });
+  return NextResponse.json(
+    { speakers },
+    fresh
+      ? { headers: { 'Cache-Control': 'no-store' } }
+      : { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } }
+  );
 }
 
 export async function POST(request) {

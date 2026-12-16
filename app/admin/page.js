@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { exportRegistrationsPdf } from '../../lib/export-registrations-pdf';
 import './admin.css';
 
 const PASS_COLORS = {
@@ -159,6 +160,7 @@ export default function AdminPage() {
   const [speakers, setSpeakers] = useState([]);
   const [gallery, setGallery] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [search, setSearch] = useState('');
   const [passFilter, setPassFilter] = useState('all');
   const [occFilter, setOccFilter] = useState('all');
@@ -182,24 +184,33 @@ export default function AdminPage() {
   const [galleryError, setGalleryError] = useState('');
   const [savingGallery, setSavingGallery] = useState(false);
 
-  const fetchAll = useCallback(async () => {
+  const fetchAll = useCallback(async ({ fresh = false } = {}) => {
     setLoading(true);
+    const suffix = fresh ? '?fresh=1' : '';
+    const opts = fresh ? { cache: 'no-store' } : undefined;
     try {
-      const [regRes, spkRes, galRes] = await Promise.all([
-        fetch('/api/registrations'),
-        fetch('/api/speakers'),
-        fetch('/api/gallery'),
-      ]);
-      if (regRes.status === 401) {
-        setAuthenticated(false);
-        return;
-      }
-      const regData = await regRes.json();
-      const spkData = await spkRes.json();
-      const galData = await galRes.json();
-      setRegistrations(regData.registrations || []);
-      setSpeakers(spkData.speakers || []);
-      setGallery(galData.photos || []);
+      const regPromise = fetch(`/api/registrations${suffix}`, opts).then(async (res) => {
+        if (res.status === 401) {
+          setAuthenticated(false);
+          return;
+        }
+        const data = await res.json();
+        setRegistrations(data.registrations || []);
+      });
+
+      const spkPromise = fetch(`/api/speakers${suffix}`, opts).then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        setSpeakers(data.speakers || []);
+      });
+
+      const galPromise = fetch(`/api/gallery${suffix}`, opts).then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        setGallery(data.photos || []);
+      });
+
+      await Promise.all([regPromise, spkPromise, galPromise]);
     } finally {
       setLoading(false);
     }
@@ -531,6 +542,24 @@ export default function AdminPage() {
     URL.revokeObjectURL(url);
   };
 
+  const exportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await exportRegistrationsPdf({
+        registrations: filtered,
+        totalCount: registrations.length,
+        filters: {
+          search,
+          pass: passFilter,
+          occupation: occFilter,
+        },
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   if (!authChecked) {
     return <main className="adm-loading">Loading Admin CMS...</main>;
   }
@@ -590,11 +619,19 @@ export default function AdminPage() {
           <button type="button" className="adm-btn-ghost" onClick={() => { setShowPasswordForm(!showPasswordForm); setPasswordMessage(''); }}>
             Change Password
           </button>
-          <button type="button" className="adm-btn-ghost" onClick={fetchAll}>
+          <button type="button" className="adm-btn-ghost" onClick={() => fetchAll({ fresh: true })}>
             {loading ? 'Refreshing...' : '↻ Refresh'}
           </button>
           <button type="button" className="adm-btn-primary" onClick={exportCsv}>
             ↓ Export CSV
+          </button>
+          <button
+            type="button"
+            className="adm-btn-pdf"
+            onClick={exportPdf}
+            disabled={exportingPdf}
+          >
+            {exportingPdf ? 'Exporting PDF...' : '↓ Export PDF'}
           </button>
           <Link href="/" className="adm-btn-ghost">
             View Site ↗
@@ -829,7 +866,18 @@ export default function AdminPage() {
                   Open Gallery Page ↗
                 </Link>
               </div>
-              {gallery.length === 0 ? (
+              {loading && gallery.length === 0 ? (
+                <div className="adm-gallery-grid" aria-busy="true" aria-label="Loading gallery">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="adm-gallery-item" aria-hidden="true">
+                      <div className="adm-skel adm-skel-thumb" />
+                      <div className="adm-gallery-meta">
+                        <div className="adm-skel adm-skel-line" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : gallery.length === 0 ? (
                 <div className="adm-empty">
                   No gallery photos uploaded yet. Use the form to add festival photos.
                 </div>
@@ -945,7 +993,17 @@ export default function AdminPage() {
                   Open Speakers Page ↗
                 </Link>
               </div>
-              {speakers.length === 0 ? (
+              {loading && speakers.length === 0 ? (
+                <div className="adm-speakers-grid" aria-busy="true" aria-label="Loading speakers">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="adm-speaker-item" aria-hidden="true">
+                      <div className="adm-skel adm-skel-circle" />
+                      <div className="adm-skel adm-skel-line" />
+                      <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                    </div>
+                  ))}
+                </div>
+              ) : speakers.length === 0 ? (
                 <div className="adm-empty">
                   No speakers added yet. Use the form to add guests with their photo and name.
                 </div>
@@ -974,26 +1032,38 @@ export default function AdminPage() {
         ) : (
           <>
         <div className="adm-stats">
-          <div className="adm-stat-card">
-            <span>Total Registrations</span>
-            <strong>{stats.total}</strong>
-            <small>₹{stats.revenue.toLocaleString('en-IN')} active revenue</small>
-          </div>
-          <div className="adm-stat-card" style={{ '--stat-accent': '#5A2E8E' }}>
-            <span>Delegate Pass (₹159)</span>
-            <strong>{stats.delegate}</strong>
-            <small>Standard delegate passes</small>
-          </div>
-          <div className="adm-stat-card" style={{ '--stat-accent': '#EE343E' }}>
-            <span>Premium Pass (₹349)</span>
-            <strong>{stats.premium}</strong>
-            <small>With workshop access</small>
-          </div>
-          <div className="adm-stat-card" style={{ '--stat-accent': '#51BF9E' }}>
-            <span>Group Pass (₹3499)</span>
-            <strong>{stats.group}</strong>
-            <small>25-student group passes</small>
-          </div>
+          {loading && registrations.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="adm-stat-card adm-stat-skel" aria-hidden="true">
+                <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                <div className="adm-skel adm-skel-num" />
+                <div className="adm-skel adm-skel-line" />
+              </div>
+            ))
+          ) : (
+            <>
+              <div className="adm-stat-card">
+                <span>Total Registrations</span>
+                <strong>{stats.total}</strong>
+                <small>₹{stats.revenue.toLocaleString('en-IN')} active revenue</small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#5A2E8E' }}>
+                <span>Delegate Pass (₹159)</span>
+                <strong>{stats.delegate}</strong>
+                <small>Standard delegate passes</small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#EE343E' }}>
+                <span>Premium Pass (₹349)</span>
+                <strong>{stats.premium}</strong>
+                <small>With workshop access</small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#51BF9E' }}>
+                <span>Group Pass (₹3499)</span>
+                <strong>{stats.group}</strong>
+                <small>25-student group passes</small>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="adm-panel">
@@ -1028,7 +1098,55 @@ export default function AdminPage() {
             </select>
           </div>
 
-          {filtered.length === 0 ? (
+          {loading && registrations.length === 0 ? (
+            <div className="adm-table-wrap" aria-busy="true" aria-label="Loading registrations">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>ID / Date</th>
+                    <th>Pass</th>
+                    <th>Participant</th>
+                    <th>Contact &amp; Place</th>
+                    <th>Occupation &amp; Campus</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <tr key={idx} aria-hidden="true">
+                      <td>
+                        <div className="adm-skel adm-skel-line" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-pill" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-line" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-line" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-line" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-pill" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-pill" style={{ width: 64 }} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="adm-empty">
               {registrations.length === 0
                 ? 'No registrations yet. New submissions from /register will appear here.'

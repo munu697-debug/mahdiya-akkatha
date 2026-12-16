@@ -61,7 +61,11 @@ export default function Gallery() {
         />
       </div>
       {loading ? (
-        <div className="gallery-empty-card"><p>Loading gallery...</p></div>
+        <div className="gallery-grid" aria-busy="true" aria-label="Loading gallery">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="gallery-card gallery-card-skel" aria-hidden="true" />
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="gallery-empty-card">
           <h2>{photos.length === 0 ? 'Gallery Coming Soon' : 'No Matching Photos'}</h2>
