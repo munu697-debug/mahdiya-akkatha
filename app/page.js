@@ -6,6 +6,23 @@ import './style.css';
 
 const VENUE_PLAN_IMAGE = ''; // Set to e.g. '/venue-plan.webp' to display an image inside the Venue Plan card
 
+function ArrowDownRight() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4.5 4.5L11.5 11.5" />
+      <path d="M11.5 5.5V11.5H5.5" />
+    </svg>
+  );
+}
+
 const PASSES = [
   {
     id: 'delegate',
@@ -50,7 +67,7 @@ export default function Home() {
           <img className="festival-logo" src="/festival-logo.png" alt="Mahdiyyah Festival of Letters" /><button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
         </header>
         <img className="hero-title" src="/title.png" alt="Festival title" />
-        <button className="register" onClick={() => router.push('/register')}>Registration <span aria-hidden="true">↘</span></button>
+        <button className="register" onClick={() => router.push('/register')}>Registration <span aria-hidden="true"><ArrowDownRight /></span></button>
         <div className="hills" aria-hidden="true"><div className="hill hill-back" /><div className="hill hill-front" /></div>
         <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.png" alt="" />
       </section>
@@ -63,7 +80,10 @@ export default function Home() {
           <div className="phone-slice-about-bg" aria-hidden="true" />
           <img className="phone-slice-bottom" src="/landing-phone-bottom.webp" alt="" loading="lazy" decoding="async" />
         </div>
-        <button type="button" className="pass-book-btn" aria-label="Book Your Pass" onClick={() => router.push('/register')} />
+        <button type="button" className="pass-book-btn" onClick={() => router.push('/register')}>
+          <span className="pass-book-arrow" aria-hidden="true">↘</span>
+          Book Your Pass
+        </button>
         <section className="passes-section" aria-label="Festival passes">
           <div className="passes-grid">
             {PASSES.map((pass) => (
@@ -117,7 +137,7 @@ export default function Home() {
           className="footer-register-btn"
           onClick={() => router.push('/register')}
         >
-          Registration <span aria-hidden="true">↘</span>
+          Registration <span aria-hidden="true"><ArrowDownRight /></span>
         </button>
         <div className="home-footer-ribbon" aria-hidden="true">
           <div className="ribbon-marquee-track">

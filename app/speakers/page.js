@@ -8,19 +8,25 @@ export default function SpeakersPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [speakers, setSpeakers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch('/api/speakers');
+        const res = await fetch('/api/speakers', { signal: controller.signal });
+        if (!res.ok) throw new Error('Unable to load content. Please refresh to try again.');
         const data = await res.json();
-        setSpeakers(data.speakers || []);
+        setSpeakers(Array.isArray(data.speakers) ? data.speakers : []);
+      } catch (error) {
+        if (error.name !== 'AbortError') setLoadError('Unable to load content. Please refresh to try again.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, []);
 
   const filtered = useMemo(() => {
@@ -54,7 +60,7 @@ export default function SpeakersPage() {
         />
       </div>
       <section className={`speakers-live-section ${filtered.length === 0 ? 'is-empty' : ''}`} aria-label="Festival speakers">
-        {loading ? (
+        {loadError ? <p role="alert">{loadError}</p> : loading ? (
           <div className="speakers-live-grid" aria-busy="true" aria-label="Loading speakers">
             {Array.from({ length: 6 }).map((_, idx) => (
               <article key={idx} className="speaker-card speaker-card-skel" aria-hidden="true">
@@ -79,7 +85,7 @@ export default function SpeakersPage() {
               {(showAll ? filtered : filtered.slice(0, 12)).map((s) => (
                 <article key={s.id} className="speaker-card">
                   <div className="speaker-avatar" style={{ background: s.color }}>
-                    <img src={s.photo} alt={s.name} />
+                    <img src={s.photo} alt={s.name} loading="lazy" decoding="async" />
                   </div>
                   <h3>{s.name}</h3>
                   {s.role && <p>{s.role}</p>}

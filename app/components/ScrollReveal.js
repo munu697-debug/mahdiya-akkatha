@@ -62,12 +62,10 @@ export default function ScrollReveal({
 
     const rafId = window.requestAnimationFrame(revealVisible);
     window.addEventListener('load', revealVisible, { once: true });
-    window.addEventListener('scroll', revealVisible, { passive: true });
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('load', revealVisible);
-      window.removeEventListener('scroll', revealVisible);
       io.disconnect();
     };
   }, [paragraphs]);

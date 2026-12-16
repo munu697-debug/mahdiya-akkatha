@@ -81,6 +81,7 @@ export default function ScrollRevealObserver() {
       if (rafId) window.cancelAnimationFrame(rafId);
       mo.disconnect();
       io.disconnect();
+      document.querySelectorAll('.sr-pending').forEach((el) => el.classList.remove('sr-pending'));
     };
   }, [pathname]);
 

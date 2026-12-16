@@ -9,19 +9,25 @@ export default function Gallery() {
   const [showAll, setShowAll] = useState(false);
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [lightbox, setLightbox] = useState(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch('/api/gallery');
+        const res = await fetch('/api/gallery', { signal: controller.signal });
+        if (!res.ok) throw new Error('Unable to load content. Please refresh to try again.');
         const data = await res.json();
-        setPhotos(data.photos || []);
+        setPhotos(Array.isArray(data.photos) ? data.photos : []);
+      } catch (error) {
+        if (error.name !== 'AbortError') setLoadError('Unable to load content. Please refresh to try again.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, []);
 
   const filtered = useMemo(() => {
@@ -60,7 +66,7 @@ export default function Gallery() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      {loading ? (
+      {loadError ? <p role="alert">{loadError}</p> : loading ? (
         <div className="gallery-grid" aria-busy="true" aria-label="Loading gallery">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div key={idx} className="gallery-card gallery-card-skel" aria-hidden="true" />
@@ -86,7 +92,7 @@ export default function Gallery() {
                 aria-label={p.title}
                 onClick={() => setLightbox(p)}
               >
-                <img src={p.image} alt={p.title} />
+                <img src={p.image} alt={p.title} loading="lazy" decoding="async" />
                 <span className="gallery-card-caption">{p.title}</span>
               </button>
             ))}

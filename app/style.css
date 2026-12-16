@@ -5,7 +5,24 @@
 .hills { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .camera { bottom: -28%; z-index: 3; pointer-events: none; }
 .remaining-design { z-index: 0; }
-.register { font-family: 'FH Lecturis Rounded', Arial, sans-serif; }
+.register {
+  font-family: 'FH Lecturis Rounded', Arial, sans-serif;
+  display: inline-flex;
+  align-items: center;
+}
+.register span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.register span svg,
+.footer-register-btn span svg {
+  width: 52%;
+  height: 52%;
+  display: block;
+}
 @media (max-width: 600px) { .camera { bottom: -18%; } }
 .menu-toggle { display: none; }
 @media (max-width: 600px) {
@@ -49,11 +66,11 @@
 }
 .header nav, .speaker-mobile-menu { font-family: 'Poppins', sans-serif; }
 .home-footer-ribbon { position:absolute; bottom:0; left:0; width:100%; overflow:hidden; pointer-events:none; }
-.about-top-ribbon { position:absolute; top:27.43%; left:0; width:100%; padding-bottom:0.35vw; overflow:hidden; z-index:2; pointer-events:none; background:#2F64B0; }
+.about-top-ribbon { position:absolute; top:27.43%; left:0; width:100%; padding-bottom:1.2vw; overflow:hidden; z-index:2; pointer-events:none; background:#2F64B0; }
 .ribbon-marquee-track { display:flex; width:200%; -webkit-backface-visibility:hidden; backface-visibility:hidden; }
 .ribbon-marquee-track img { width:50%; flex:0 0 50%; height:auto; margin:0 !important; display:block; }
 @media (max-width: 600px) {
-  .about-top-ribbon { top: 42.62%; padding-bottom: 1vw; }
+  .about-top-ribbon { top: 42.62%; padding-bottom: 2.5vw; }
   .about-top-ribbon .ribbon-marquee-track { width: 725%; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -132,16 +149,38 @@
 .pass-book-btn {
   position: absolute;
   z-index: 3;
-  left: 54.20%;
-  top: 5.21%;
-  width: 34.52%;
-  height: 3.15%;
-  padding: 0;
-  border: 0;
+  left: 53.90%;
+  top: 5.08%;
+  width: 35.0%;
+  height: 3.38%;
+  padding: 0 2vw;
+  border: clamp(4px, 0.55vw, 8px) solid #f67273;
   border-radius: 999px;
-  background: transparent;
+  background: #ee343c;
+  color: #fff;
+  font-family: 'FH Lecturis Rounded', Arial, sans-serif;
+  font-size: clamp(14px, 2.15vw, 32px);
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.35vw;
   overflow: hidden;
   cursor: pointer;
+}
+.pass-book-arrow {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(22px, 3.3vw, 50px);
+  height: clamp(22px, 3.3vw, 50px);
+  border-radius: 50%;
+  background: #ffe52a;
+  color: #ee343c;
+  font-size: clamp(12px, 1.75vw, 26px);
+  font-weight: 700;
+  line-height: 1;
 }
 .pass-book-btn:focus-visible,
 .pass-card-btn:focus-visible {
@@ -321,7 +360,21 @@
 .pass-card-btn--group .pass-btn-arrow { color: #DBAB28; }
 
 @media (max-width: 600px) {
-  .pass-book-btn { left: 10.32%; top: 7.91%; width: 79.10%; height: 1.30%; }
+  .pass-book-btn {
+    left: 9.45%;
+    top: 7.84%;
+    width: 80.60%;
+    height: 1.42%;
+    padding: 0 4vw;
+    border-width: 1.2vw;
+    font-size: 5.4vw;
+    gap: 3.5vw;
+  }
+  .pass-book-arrow {
+    width: 8.5vw;
+    height: 8.5vw;
+    font-size: 4.5vw;
+  }
   .passes-section {
     top: 11.1%;
     height: 30.2%;
@@ -380,8 +433,9 @@
   }
   .pass-book-btn:hover {
     transform: translateY(-2px) scale(1.025);
-    background: rgba(255, 255, 255, .12);
-    box-shadow: 0 10px 26px rgba(238, 52, 62, .38), 0 0 0 3px rgba(244, 113, 113, .55);
+    background: #ee343c;
+    box-shadow: 0 10px 26px rgba(238, 52, 62, .38);
+    filter: brightness(1.05);
   }
   .pass-book-btn:hover::after,
   .pass-card-btn:hover::after {
@@ -480,10 +534,6 @@
   font-weight: 400;
   white-space: pre-line;
 }
-.scroll-reveal-word,
-.scroll-reveal-piece {
-  display: inline-block;
-}
 .scroll-reveal-para {
   display: block;
 }
@@ -497,7 +547,6 @@
     transition:
       opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) var(--para-delay, 0ms),
       transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) var(--para-delay, 0ms);
-    will-change: opacity, transform;
   }
   .scroll-reveal-para.is-visible {
     opacity: 1;
@@ -552,10 +601,11 @@
 @media (max-width: 600px) {
   .venue-plan-card {
     left: 49.88%;
-    top: 74.50%;
-    width: 68vw;
-    aspect-ratio: 1 / 1.04;
-    border-radius: 9vw;
+    top: 73.54%;
+    width: 66.5vw;
+    height: 54.5vw;
+    aspect-ratio: auto;
+    border-radius: 7.5vw;
   }
 }
 
