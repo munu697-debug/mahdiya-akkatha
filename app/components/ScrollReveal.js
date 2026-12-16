@@ -32,6 +32,18 @@ export default function ScrollReveal({
       return;
     }
 
+    const revealVisible = () => {
+      const vh = window.innerHeight || 800;
+      items.forEach((item) => {
+        if (item.classList.contains('is-visible')) return;
+        const rect = item.getBoundingClientRect();
+        if (rect.height > 0 && rect.top <= vh * 0.95) {
+          item.classList.add('is-visible');
+          io.unobserve(item);
+        }
+      });
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -40,15 +52,24 @@ export default function ScrollReveal({
           io.unobserve(entry.target);
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -20px 0px' }
+      { threshold: 0.01, rootMargin: '40px 0px -10px 0px' }
     );
 
     items.forEach((item, idx) => {
-      item.style.setProperty('--para-delay', `${idx * 80}ms`);
+      item.style.setProperty('--para-delay', `${idx * 70}ms`);
       io.observe(item);
     });
 
-    return () => io.disconnect();
+    const rafId = window.requestAnimationFrame(revealVisible);
+    window.addEventListener('load', revealVisible, { once: true });
+    window.addEventListener('scroll', revealVisible, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('load', revealVisible);
+      window.removeEventListener('scroll', revealVisible);
+      io.disconnect();
+    };
   }, [paragraphs]);
 
   return (

@@ -113,8 +113,18 @@
 .speakers-design img.speakers-crossed-ribbon { position: absolute; top: 26.8%; left: 0; width: 100%; height: auto; pointer-events: none; }
 @media (max-width: 600px) { .speakers-design img.speakers-crossed-ribbon { top: 26.3%; width: 220%; max-width: none; left: -60%; } }
 /* The ribbon image is full bleed on every screen size. */
-.speakers-design img.speakers-crossed-ribbon { left: 0; width: 100%; max-width: none; }
+.speakers-design img.speakers-crossed-ribbon { left: -6%; width: 112%; max-width: none; }
 @media (max-width: 600px) { .speakers-design img.speakers-crossed-ribbon { top: 26.1%; width: 200%; max-width: none; left: -50%; } }
+@media (prefers-reduced-motion: no-preference) {
+  .speakers-design img.speakers-crossed-ribbon {
+    animation: ribbon-glide 7s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes ribbon-glide {
+    0% { transform: translate3d(-4%, 0, 0); }
+    100% { transform: translate3d(4%, 0, 0); }
+  }
+}
 .speakers-design .speakers-full-line { position: absolute; top: 14%; left: 0; width: 100%; height: auto; pointer-events: none; }
 @media (max-width: 600px) { .speakers-design .speakers-full-line { top: 15.2%; } }
 .speakers-mic { position: absolute; inset: 0; pointer-events: none; }

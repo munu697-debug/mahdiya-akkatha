@@ -71,7 +71,7 @@ export default function Home() {
         <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.png" alt="" />
       </section>
       <div className="remaining-design">
-        <picture><source media="(max-width: 600px)" srcSet="/landing-phone-no-footer.webp" /><img src="/landing-desktop-no-footer.webp" alt="Festival information" loading="lazy" decoding="async" /></picture>
+        <picture><source media="(max-width: 600px)" srcSet="/landing-phone-no-footer.webp" /><img src="/landing-desktop-no-footer.webp" alt="Festival information" decoding="async" /></picture>
         <button type="button" className="pass-book-btn" aria-label="Book Your Pass" onClick={() => router.push('/register')} />
         <section className="passes-section" aria-label="Festival passes">
           <div className="passes-grid">
@@ -107,12 +107,24 @@ export default function Home() {
             ))}
           </div>
         </section>
+        <div className="about-top-ribbon" aria-hidden="true">
+          <div className="ribbon-marquee-track">
+            <img src="/footer-ribbon.png" alt="" />
+            <img src="/footer-ribbon.png" alt="" />
+          </div>
+        </div>
         <div className="about-mfl-text">
           <ScrollReveal splitBy="words" baseOpacity={0.14} blurStrength={2} baseOffset={5}>
             {"Akkatha is a literary and cultural festival dedicated to exploring the histories, experiences and contributions of women, particularly those overlooked in historical and academic discussions. It focuses on the rich yet underexplored heritage of Kerala\u2019s Muslim women, seeking to recognise their intellectual, cultural, educational and social contributions.\nThe festival examines diverse subjects, including religious education, Islamic scholarship, spirituality, literature, social reform, art and public life. It explores how women have preserved knowledge, shaped traditions and contributed to the development of their communities across generations.\nThrough literature, historical studies, academic discussions, artistic expressions and critical engagement, Akkatha creates a platform to explore women\u2019s intellectual heritage, literary traditions, educational experiences and evolving social roles. It encourages further research, documentation, creative expression and meaningful dialogue on subjects that have received limited attention.\nBringing together scholars, writers, researchers, artists and young participants, Akkatha seeks to integrate women\u2019s experiences and contributions into wider academic and cultural conversations. It provides opportunities for women to share their perspectives, present their ideas, question existing narratives and actively participate in shaping historical understanding.\nBy revisiting overlooked histories and celebrating intellectual and cultural achievements, Akkatha aims to preserve collective memory, inspire future generations and foster a more inclusive understanding of Kerala\u2019s heritage."}
           </ScrollReveal>
         </div>
-        <img className="home-footer-ribbon" src="/footer-ribbon.png" alt="" /><span id="programme" className="section-anchor programme" /><span id="speakers" className="section-anchor speakers" /><span id="gallery" className="section-anchor gallery" />
+        <div className="home-footer-ribbon" aria-hidden="true">
+          <div className="ribbon-marquee-track">
+            <img src="/footer-ribbon.png" alt="" />
+            <img src="/footer-ribbon.png" alt="" />
+          </div>
+        </div>
+        <span id="programme" className="section-anchor programme" /><span id="speakers" className="section-anchor speakers" /><span id="gallery" className="section-anchor gallery" />
       </div>
     </main>
   );

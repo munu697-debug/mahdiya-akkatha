@@ -48,7 +48,24 @@
   font-display: swap;
 }
 .header nav, .speaker-mobile-menu { font-family: 'Poppins', sans-serif; }
-.home-footer-ribbon { position:absolute; bottom:0; left:0; width:100%; height:auto; margin:0 !important; }
+.home-footer-ribbon { position:absolute; bottom:0; left:0; width:100%; overflow:hidden; pointer-events:none; }
+.about-top-ribbon { position:absolute; top:27.45%; left:0; width:100%; overflow:hidden; z-index:2; pointer-events:none; background:#2F64B0; }
+.ribbon-marquee-track { display:flex; width:200%; -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+.ribbon-marquee-track img { width:50%; flex:0 0 50%; height:auto; margin:0 !important; display:block; }
+@media (max-width: 600px) {
+  .about-top-ribbon { top: 42.62%; padding-bottom: 1vw; }
+  .about-top-ribbon .ribbon-marquee-track { width: 725%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-marquee-track {
+    animation: ribbon-scroll-right 22s linear infinite;
+    will-change: transform;
+  }
+  @keyframes ribbon-scroll-right {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .header nav a, .header nav button {
     position: relative;

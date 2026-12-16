@@ -89,12 +89,34 @@
 .gallery-ribbons { height: auto; aspect-ratio: 1512 / 160; }
 .gallery-ribbons { height: auto; aspect-ratio: 1512 / 160; overflow: hidden; }
 .gallery-ribbons img { display: block; top: 0; left: 0; width: 100%; height: auto; }
-.gallery-ribbons img { left: 0; width: 100%; max-width: none; }
+.gallery-ribbons img { left: -6%; width: 112%; max-width: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-ribbons img {
+    animation: gallery-ribbon-glide 7s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes gallery-ribbon-glide {
+    0% { transform: translate3d(-4%, 0, 0); }
+    100% { transform: translate3d(4%, 0, 0); }
+  }
+}
 .gallery-line { left: 0; width: 100%; max-width: none; height: auto; object-fit: contain; }
 @media (min-width: 601px) { .gallery-camera { right: 10%; } }
 .gallery-line { left: 0; width: 100%; height: auto; max-width: none; object-fit: contain; }
 .gallery-camera { z-index: 1; }
-.gallery-bottom-ribbon { display:block; width:100%; max-width:none; margin:0; }
+.gallery-bottom-ribbon { display:block; width:100%; overflow:hidden; margin:0; pointer-events:none; }
+.gallery-bottom-ribbon-track { display:flex; width:200%; -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+.gallery-bottom-ribbon-track img { width:50%; flex:0 0 50%; height:auto; display:block; }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-bottom-ribbon-track {
+    animation: gallery-ribbon-scroll-right 22s linear infinite;
+    will-change: transform;
+  }
+  @keyframes gallery-ribbon-scroll-right {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+}
 .gallery-line { left: 50%; width: 100vw; max-width: none; height: auto; transform: translateX(-50%); }
 @media (prefers-reduced-motion: no-preference) {
   .gallery-page { animation: gallery-page-enter .5s ease-out; }
@@ -167,7 +189,7 @@
     pointer-events: none;
   }
   .gallery-ribbons { aspect-ratio: 402 / 62; }
-  .gallery-ribbons img { width: 100%; }
+  .gallery-ribbons img { left: -6%; width: 112%; }
 
   .gallery-content {
     width: 100%;
