@@ -148,6 +148,7 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [canChangePassword, setCanChangePassword] = useState(true);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -222,6 +223,9 @@ export default function AdminPage() {
         const res = await fetch('/api/admin/auth');
         const data = await res.json();
         setAuthenticated(Boolean(data.authenticated));
+        if (typeof data.canChangePassword === 'boolean') {
+          setCanChangePassword(data.canChangePassword);
+        }
         if (data.authenticated) {
           fetchAll();
         }
@@ -616,9 +620,11 @@ export default function AdminPage() {
           </div>
         </div>
         <div className="adm-topbar-actions">
-          <button type="button" className="adm-btn-ghost" onClick={() => { setShowPasswordForm(!showPasswordForm); setPasswordMessage(''); }}>
-            Change Password
-          </button>
+          {canChangePassword && (
+            <button type="button" className="adm-btn-ghost" onClick={() => { setShowPasswordForm(!showPasswordForm); setPasswordMessage(''); }}>
+              Change Password
+            </button>
+          )}
           <button type="button" className="adm-btn-ghost" onClick={() => fetchAll({ fresh: true })}>
             {loading ? 'Refreshing...' : '↻ Refresh'}
           </button>

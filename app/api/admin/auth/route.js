@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { ADMIN_COOKIE, changeAdminPassword, createAdminSession, hasAdminPassword, isAdminAuthenticated, verifyAdminPassword } from '../../../../lib/admin-auth';
+import { ADMIN_COOKIE, canChangeAdminPassword, changeAdminPassword, createAdminSession, hasAdminPassword, isAdminAuthenticated, verifyAdminPassword } from '../../../../lib/admin-auth';
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
-  return NextResponse.json({ authenticated });
+  return NextResponse.json({ authenticated, canChangePassword: canChangeAdminPassword() });
 }
 
 export async function POST(request) {
@@ -32,6 +32,12 @@ export async function POST(request) {
 export async function PATCH(request) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!canChangeAdminPassword()) {
+    return NextResponse.json(
+      { error: 'On Vercel, update ADMIN_PASSWORD in Project Settings → Environment Variables.' },
+      { status: 400 }
+    );
   }
   try {
     const { currentPassword, newPassword } = await request.json();
