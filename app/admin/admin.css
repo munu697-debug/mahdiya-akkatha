@@ -71,7 +71,18 @@
   font-family: inherit;
 }
 
-.adm-login-card button {
+.adm-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-input-wrap input {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-login-card button[type='submit'] {
   margin-top: 4px;
   border: 0;
   border-radius: 999px;
@@ -81,6 +92,18 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.adm-input-toggle {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #334155;
+  padding: 11px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .adm-login-back {
@@ -180,6 +203,23 @@
   max-width: 1340px;
   margin: 24px auto 0;
 }
+
+.adm-password-form {
+  width: min(92%, 520px);
+  margin: 20px auto;
+  padding: 24px;
+  display: grid;
+  gap: 12px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+}
+.adm-password-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adm-password-form h2 { margin: 0; font-size: 18px; }
+.adm-password-toggle { padding: 6px 10px; font-size: 12px; }
+.adm-password-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+.adm-password-form input { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; }
+.adm-password-form button { justify-self: start; }
 
 .adm-stats {
   display: grid;

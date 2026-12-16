@@ -143,8 +143,16 @@ export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
 
   const [activeTab, setActiveTab] = useState('registrations');
   const [registrations, setRegistrations] = useState([]);
@@ -228,6 +236,7 @@ export default function AdminPage() {
       } else {
         setAuthenticated(true);
         setPassword('');
+        setShowLoginPassword(false);
         fetchAll();
       }
     } catch {
@@ -241,6 +250,49 @@ export default function AdminPage() {
     await fetch('/api/admin/auth', { method: 'DELETE' });
     setAuthenticated(false);
     setRegistrations([]);
+  };
+
+  const handlePasswordChange = async (event) => {
+    event.preventDefault();
+    setPasswordMessage('');
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage('New passwords do not match.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const text = await res.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok) {
+        const fallback =
+          text && text.trim().length > 0 && text.trim().length < 200 && !text.trim().startsWith('<')
+            ? text.trim()
+            : `Request failed with status ${res.status}${res.statusText ? ` (${res.statusText})` : ''}`;
+        setPasswordMessage(data?.error || fallback);
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPasswords(false);
+      setShowPasswordForm(false);
+      setAuthenticated(false);
+      setAuthError('Password changed. Sign in with your new password.');
+    } catch (error) {
+      setPasswordMessage(error?.message ? `Request error: ${error.message}` : 'Network error. Please try again.');
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const handleStatusChange = async (id, status) => {
@@ -495,13 +547,23 @@ export default function AdminPage() {
           {authError && <div className="adm-alert">{authError}</div>}
           <label>
             <span>Admin Password</span>
-            <input
-              type="password"
-              required
-              placeholder="Enter admin password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="adm-input-wrap">
+              <input
+                type={showLoginPassword ? 'text' : 'password'}
+                required
+                placeholder="Enter admin password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="adm-input-toggle"
+                aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowLoginPassword((prev) => !prev)}
+              >
+                {showLoginPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
           <button type="submit" disabled={loggingIn}>
             {loggingIn ? 'Signing in...' : 'Sign In to CMS'}
@@ -525,6 +587,9 @@ export default function AdminPage() {
           </div>
         </div>
         <div className="adm-topbar-actions">
+          <button type="button" className="adm-btn-ghost" onClick={() => { setShowPasswordForm(!showPasswordForm); setPasswordMessage(''); }}>
+            Change Password
+          </button>
           <button type="button" className="adm-btn-ghost" onClick={fetchAll}>
             {loading ? 'Refreshing...' : '↻ Refresh'}
           </button>
@@ -539,6 +604,60 @@ export default function AdminPage() {
           </button>
         </div>
       </header>
+
+      {showPasswordForm && (
+        <form className="adm-password-form" onSubmit={handlePasswordChange} autoComplete="off">
+          <div className="adm-password-header">
+            <h2>Change admin password</h2>
+            <button
+              type="button"
+              className="adm-btn-ghost adm-password-toggle"
+              onClick={() => setShowPasswords((prev) => !prev)}
+            >
+              {showPasswords ? 'Hide passwords' : 'Show passwords'}
+            </button>
+          </div>
+          {passwordMessage && <p role="alert" className="adm-alert">{passwordMessage}</p>}
+          <label>
+            Current password
+            <input
+              type={showPasswords ? 'text' : 'password'}
+              name="current-admin-password"
+              autoComplete="off"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+          </label>
+          <label>
+            New password
+            <input
+              type={showPasswords ? 'text' : 'password'}
+              name="new-admin-password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input
+              type={showPasswords ? 'text' : 'password'}
+              name="confirm-admin-password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="adm-btn-primary" disabled={changingPassword}>{changingPassword ? 'Saving...' : 'Save new password'}</button>
+        </form>
+      )}
 
       <section className="adm-container">
         <div className="adm-tabs" role="tablist">

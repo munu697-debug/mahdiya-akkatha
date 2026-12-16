@@ -1,6 +1,8 @@
 node_modules/
 .next/
 .next-build/
+.next-audit/
 .next-gallery-check/
 .env*
 !.env.example
+data/admin-credentials.json
