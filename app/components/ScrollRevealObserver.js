@@ -72,12 +72,15 @@ export default function ScrollRevealObserver() {
       if (!rafId) rafId = window.requestAnimationFrame(scan);
     };
 
-    scan();
-
     const mo = new MutationObserver(scheduleScan);
-    mo.observe(document.body, { childList: true, subtree: true });
+    // Defer initial DOM mutations until after Suspense boundaries finish hydrating.
+    const startTimer = window.setTimeout(() => {
+      scan();
+      mo.observe(document.body, { childList: true, subtree: true });
+    }, 50);
 
     return () => {
+      window.clearTimeout(startTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
       mo.disconnect();
       io.disconnect();
