@@ -3,7 +3,7 @@ import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/700.css';
 import ScrollRevealObserver from './components/ScrollRevealObserver';
 export const metadata = {
-  title: 'Mahdiyaa',
+  title: 'akkathamfl',
   description: 'Welcome to Mahdiyaa.',
   icons: {
     icon: [
