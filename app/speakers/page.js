@@ -1,0 +1,103 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import './speakers.css';
+
+export default function SpeakersPage() {
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [speakers, setSpeakers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/speakers');
+        const data = await res.json();
+        setSpeakers(data.speakers || []);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return speakers;
+    return speakers.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.role && s.role.toLowerCase().includes(q))
+    );
+  }, [speakers, query]);
+
+  return <main className="speakers-page">
+    <div className="speakers-design">
+      <picture><source media="(max-width: 600px)" srcSet="/speakers-phone-no-butterflies.svg" /><img src="/speakers-desktop-no-butterflies.svg" alt="Speakers at Mahdiyyah Festival of Letters" /></picture><picture className="speakers-full-line"><source media="(max-width: 600px)" srcSet="/speakers-phone-line.png" /><img src="/full-width-line.png" alt="" /></picture><picture className="speakers-butterflies"><source media="(max-width: 600px)" srcSet="/butterflies-phone.svg" /><img src="/butterflies-desktop.svg" alt="" /></picture><picture className="speakers-mic"><source media="(max-width: 600px)" srcSet="/speakers-mic-phone.svg" /><img src="/speakers-mic-desktop.svg" alt="" /></picture><img className="speakers-crossed-ribbon" src="/crossed-ribbon.png" alt="" />
+      <header className="speaker-header">
+        <a href="/" className="speaker-logos" aria-label="Mahdiyyah Festival of Letters home"><img src="/gallery-logo.png" alt="" /><span /><img src="/gallery-festival-logo.png" alt="Mahdiyyah Festival of Letters" /></a>
+        <nav className="speaker-nav" aria-label="Main navigation">
+          <a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => router.push('/register')}>Registration</button>
+        </nav>
+      </header>
+      <div className="speakers-heading"><p>Speakers</p><h1>Voices<br />That<br className="mobile-break" /> Rewrite<br /><span>Narratives.</span></h1></div>
+      <div className="speakers-search-bar">
+        <span aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          placeholder="Looking for someone?"
+          aria-label="Search speakers"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <section className={`speakers-live-section ${filtered.length === 0 ? 'is-empty' : ''}`} aria-label="Festival speakers">
+        {loading ? (
+          <div className="speakers-empty-card">
+            <p>Loading speakers...</p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="speakers-empty-card">
+            <h3>{speakers.length === 0 ? 'Speakers Coming Soon' : 'No Matching Speakers'}</h3>
+            <p>
+              {speakers.length === 0
+                ? 'Guest speakers and panelists will be announced soon.'
+                : `No speakers found matching "${query}".`}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="speakers-live-grid">
+              {(showAll ? filtered : filtered.slice(0, 12)).map((s) => (
+                <article key={s.id} className="speaker-card">
+                  <div className="speaker-avatar" style={{ background: s.color }}>
+                    <img src={s.photo} alt={s.name} />
+                  </div>
+                  <h3>{s.name}</h3>
+                  {s.role && <p>{s.role}</p>}
+                </article>
+              ))}
+            </div>
+            {filtered.length > 12 && (
+              <div className="speakers-more-wrap">
+                <button
+                  type="button"
+                  className="speakers-more-btn"
+                  onClick={() => setShowAll(!showAll)}
+                >
+                  <span>↘</span>
+                  {showAll ? 'Show less' : 'Show more'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      <button className="speaker-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} />
+      {menuOpen && <nav className="speaker-mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => { setMenuOpen(false); router.push('/register'); }}>Registration</button></nav>}
+      <button className="speaker-footer-register" aria-label="Registration" onClick={() => router.push('/register')} />
+    </div>
+  </main>;
+}

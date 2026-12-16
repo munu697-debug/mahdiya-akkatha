@@ -1,0 +1,6 @@
+node_modules/
+.next/
+.next-build/
+.next-gallery-check/
+.env*
+!.env.example
