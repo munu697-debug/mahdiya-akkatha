@@ -69,7 +69,7 @@ export default function Home() {
         <img className="hero-title" src="/title.png" alt="Festival title" />
         <button className="register" onClick={() => router.push('/register')}>Registration <span aria-hidden="true"><ArrowDownRight /></span></button>
         <div className="hills" aria-hidden="true"><div className="hill hill-back" /><div className="hill hill-front" /></div>
-        <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.png" alt="" />
+        <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.webp" alt="" />
       </section>
       <div className="remaining-design">
         <img className="desktop-design-img" src="/landing-desktop-no-footer.webp" alt="Festival information" decoding="async" />
@@ -91,7 +91,7 @@ export default function Home() {
                 key={pass.id}
                 className={`pass-card-box pass-card-box--${pass.id}`}
               >
-                <img className="pass-ticket" src="/pass-ticket.png" alt="" aria-hidden="true" />
+                <img className="pass-ticket" src="/pass-ticket.webp" alt="" aria-hidden="true" />
                 <div className="pass-card-inner">
                   <h3>{pass.name}</h3>
                   <p className="pass-price">{pass.price}</p>
