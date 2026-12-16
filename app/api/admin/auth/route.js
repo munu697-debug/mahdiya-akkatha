@@ -7,8 +7,15 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  let body;
   try {
-    const { password } = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+  }
+
+  try {
+    const { password } = body || {};
     if (!(await hasAdminPassword())) {
       return NextResponse.json({ error: 'Admin login is not configured.' }, { status: 503 });
     }
@@ -25,7 +32,7 @@ export async function POST(request) {
     });
     return response;
   } catch {
-    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    return NextResponse.json({ error: 'Authentication service error.' }, { status: 500 });
   }
 }
 
