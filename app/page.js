@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import ScrollReveal from './components/ScrollReveal';
 import './style.css';
 
+const VENUE_PLAN_IMAGE = ''; // Set to e.g. '/venue-plan.webp' to display an image inside the Venue Plan card
+
 const PASSES = [
   {
     id: 'delegate',
@@ -37,24 +39,6 @@ export default function Home() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleCardMove = (e) => {
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    card.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`);
-    card.style.setProperty('--ry', `${(x * 8).toFixed(2)}deg`);
-    card.style.setProperty('--tx', `${(x * 10).toFixed(2)}px`);
-    card.style.setProperty('--ty', `${(y * 8).toFixed(2)}px`);
-  };
-
-  const handleCardLeave = (e) => {
-    const card = e.currentTarget;
-    card.style.setProperty('--rx', '0deg');
-    card.style.setProperty('--ry', '0deg');
-    card.style.setProperty('--tx', '0px');
-    card.style.setProperty('--ty', '0px');
-  };
   return (
     <main id="home">
       <section className="hero" aria-label="Mahdiyyah Festival of Letters">
@@ -71,7 +55,14 @@ export default function Home() {
         <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.png" alt="" />
       </section>
       <div className="remaining-design">
-        <picture><source media="(max-width: 600px)" srcSet="/landing-phone-no-footer.webp" /><img src="/landing-desktop-no-footer.webp" alt="Festival information" decoding="async" /></picture>
+        <img className="desktop-design-img" src="/landing-desktop-no-footer.webp" alt="Festival information" decoding="async" />
+        <div className="phone-design-slices">
+          <img className="phone-slice-top" src="/landing-phone-top.webp" alt="Festival information" decoding="async" />
+          <div className="phone-slice-passes-bg" aria-hidden="true" />
+          <img className="phone-slice-about" src="/landing-phone-about.webp" alt="" loading="lazy" decoding="async" />
+          <div className="phone-slice-about-bg" aria-hidden="true" />
+          <img className="phone-slice-bottom" src="/landing-phone-bottom.webp" alt="" loading="lazy" decoding="async" />
+        </div>
         <button type="button" className="pass-book-btn" aria-label="Book Your Pass" onClick={() => router.push('/register')} />
         <section className="passes-section" aria-label="Festival passes">
           <div className="passes-grid">
@@ -79,8 +70,6 @@ export default function Home() {
               <article
                 key={pass.id}
                 className={`pass-card-box pass-card-box--${pass.id}`}
-                onPointerMove={handleCardMove}
-                onPointerLeave={handleCardLeave}
               >
                 <img className="pass-ticket" src="/pass-ticket.png" alt="" aria-hidden="true" />
                 <div className="pass-card-inner">
@@ -118,6 +107,18 @@ export default function Home() {
             {"Akkatha is a literary and cultural festival dedicated to exploring the histories, experiences and contributions of women, particularly those overlooked in historical and academic discussions. It focuses on the rich yet underexplored heritage of Kerala\u2019s Muslim women, seeking to recognise their intellectual, cultural, educational and social contributions.\nThe festival examines diverse subjects, including religious education, Islamic scholarship, spirituality, literature, social reform, art and public life. It explores how women have preserved knowledge, shaped traditions and contributed to the development of their communities across generations.\nThrough literature, historical studies, academic discussions, artistic expressions and critical engagement, Akkatha creates a platform to explore women\u2019s intellectual heritage, literary traditions, educational experiences and evolving social roles. It encourages further research, documentation, creative expression and meaningful dialogue on subjects that have received limited attention.\nBringing together scholars, writers, researchers, artists and young participants, Akkatha seeks to integrate women\u2019s experiences and contributions into wider academic and cultural conversations. It provides opportunities for women to share their perspectives, present their ideas, question existing narratives and actively participate in shaping historical understanding.\nBy revisiting overlooked histories and celebrating intellectual and cultural achievements, Akkatha aims to preserve collective memory, inspire future generations and foster a more inclusive understanding of Kerala\u2019s heritage."}
           </ScrollReveal>
         </div>
+        <div className="venue-plan-card" aria-label="Venue Plan">
+          {VENUE_PLAN_IMAGE ? (
+            <img className="venue-plan-img" src={VENUE_PLAN_IMAGE} alt="Venue Plan" decoding="async" />
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="footer-register-btn"
+          onClick={() => router.push('/register')}
+        >
+          Registration <span aria-hidden="true">↘</span>
+        </button>
         <div className="home-footer-ribbon" aria-hidden="true">
           <div className="ribbon-marquee-track">
             <img src="/footer-ribbon.png" alt="" />
