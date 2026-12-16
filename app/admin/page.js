@@ -74,8 +74,39 @@ function removeLightBackground(ctx, size) {
   ctx.putImageData(imageData, 0, 0);
 }
 
+const MAX_IMAGE_BYTES = 9 * 1024 * 1024; // 9 MB
+
+function dataUrlByteSize(dataUrl) {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return dataUrl.length;
+  const base64 = dataUrl.slice(commaIdx + 1);
+  return Math.ceil((base64.length * 3) / 4);
+}
+
+function canvasToCompressedDataUrl(canvas, mime = 'image/webp', initialQuality = 0.88, maxBytes = MAX_IMAGE_BYTES) {
+  let quality = initialQuality;
+  let result = canvas.toDataURL(mime, quality);
+  while (dataUrlByteSize(result) > maxBytes && quality > 0.35) {
+    quality = Math.max(0.35, quality - 0.1);
+    result = canvas.toDataURL(mime, quality);
+  }
+  if (dataUrlByteSize(result) > maxBytes && mime !== 'image/jpeg') {
+    quality = 0.8;
+    result = canvas.toDataURL('image/jpeg', quality);
+    while (dataUrlByteSize(result) > maxBytes && quality > 0.35) {
+      quality = Math.max(0.35, quality - 0.1);
+      result = canvas.toDataURL('image/jpeg', quality);
+    }
+  }
+  return result;
+}
+
 function resizeImageFile(file, size = 380, removeBg = true) {
   return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file.'));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -91,7 +122,12 @@ function resizeImageFile(file, size = 380, removeBg = true) {
         if (removeBg) {
           removeLightBackground(ctx, size);
         }
-        resolve(canvas.toDataURL('image/png'));
+        const pngUrl = canvas.toDataURL('image/png');
+        resolve(
+          dataUrlByteSize(pngUrl) <= MAX_IMAGE_BYTES
+            ? pngUrl
+            : canvasToCompressedDataUrl(canvas, 'image/webp', 0.88, MAX_IMAGE_BYTES)
+        );
       };
       img.onerror = reject;
       img.src = String(reader.result);
@@ -101,12 +137,31 @@ function resizeImageFile(file, size = 380, removeBg = true) {
   });
 }
 
-function readFileAsDataUrl(file) {
+function compressImageFile(file, maxDimension = 1920, maxBytes = MAX_IMAGE_BYTES) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file.'));
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvasToCompressedDataUrl(canvas, 'image/webp', 0.86, maxBytes));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not decode image.'));
+    };
+    img.src = objectUrl;
   });
 }
 
@@ -133,7 +188,7 @@ function renderAdjustedGalleryImage(src, { zoom = 1, posX = 50, posY = 25, fit =
       const dy = (ch - drawH) * (posY / 100);
 
       ctx.drawImage(img, dx, dy, drawW, drawH);
-      resolve(canvas.toDataURL('image/webp', 0.88));
+      resolve(canvasToCompressedDataUrl(canvas, 'image/webp', 0.88, MAX_IMAGE_BYTES));
     };
     img.onerror = reject;
     img.src = src;
@@ -165,14 +220,6 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [passFilter, setPassFilter] = useState('all');
   const [occFilter, setOccFilter] = useState('all');
-  const [payFilter, setPayFilter] = useState('all');
-
-  const [showPaymentSettings, setShowPaymentSettings] = useState(false);
-  const [upiId, setUpiId] = useState('');
-  const [payeeName, setPayeeName] = useState('Mahdiyyah Festival');
-  const [qrNote, setQrNote] = useState('Mahdiyyah Festival Pass');
-  const [savingPayment, setSavingPayment] = useState(false);
-  const [paymentMessage, setPaymentMessage] = useState('');
 
   const [speakerName, setSpeakerName] = useState('');
   const [speakerRole, setSpeakerRole] = useState('');
@@ -219,15 +266,7 @@ export default function AdminPage() {
         setGallery(data.photos || []);
       });
 
-      const payPromise = fetch(`/api/payment-settings${suffix}`, opts).then(async (res) => {
-        if (!res.ok) return;
-        const data = await res.json();
-        setUpiId(data.upiId || '');
-        setPayeeName(data.payeeName || 'Mahdiyyah Festival');
-        setQrNote(data.qrNote || 'Mahdiyyah Festival Pass');
-      });
-
-      await Promise.all([regPromise, spkPromise, galPromise, payPromise]);
+      await Promise.all([regPromise, spkPromise, galPromise]);
     } finally {
       setLoading(false);
     }
@@ -326,45 +365,6 @@ export default function AdminPage() {
     }
   };
 
-  const handlePaymentStatusChange = async (id, paymentStatus) => {
-    const res = await fetch(`/api/registrations/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paymentStatus }),
-    });
-    if (res.ok) {
-      setRegistrations((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, paymentStatus } : item))
-      );
-    }
-  };
-
-  const handleSavePaymentSettings = async (e) => {
-    e.preventDefault();
-    setPaymentMessage('');
-    setSavingPayment(true);
-    try {
-      const res = await fetch('/api/payment-settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ upiId, payeeName, qrNote }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPaymentMessage(data.error || 'Could not save UPI settings.');
-      } else {
-        setUpiId(data.upiId || '');
-        setPayeeName(data.payeeName || 'Mahdiyyah Festival');
-        setQrNote(data.qrNote || 'Mahdiyyah Festival Pass');
-        setPaymentMessage(data.upiId ? 'UPI QR settings saved.' : 'UPI QR disabled (no UPI ID).');
-      }
-    } catch {
-      setPaymentMessage('Network error while saving settings.');
-    } finally {
-      setSavingPayment(false);
-    }
-  };
-
   const handleStatusChange = async (id, status) => {
     const res = await fetch(`/api/registrations/${id}`, {
       method: 'PATCH',
@@ -458,7 +458,7 @@ export default function AdminPage() {
     if (!file) return;
     setGalleryError('');
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await compressImageFile(file, 1920, MAX_IMAGE_BYTES);
       setGalleryImage(dataUrl);
       setGalleryZoom(1);
       setGalleryPosX(50);
@@ -523,8 +523,6 @@ export default function AdminPage() {
     return registrations.filter((r) => {
       if (passFilter !== 'all' && r.passId !== passFilter) return false;
       if (occFilter !== 'all' && r.occupation !== occFilter) return false;
-      const pStatus = r.paymentStatus || 'unpaid';
-      if (payFilter !== 'all' && pStatus !== payFilter) return false;
       if (!q) return true;
       return [
         r.id,
@@ -538,22 +536,19 @@ export default function AdminPage() {
         r.course,
         r.workshop,
         r.passName,
-        r.transactionId,
       ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [registrations, search, passFilter, occFilter, payFilter]);
+  }, [registrations, search, passFilter, occFilter]);
 
   const stats = useMemo(() => {
-    const counts = { total: registrations.length, delegate: 0, premium: 0, group: 0, revenue: 0, paidCount: 0, verifiedCount: 0 };
+    const counts = { total: registrations.length, delegate: 0, premium: 0, group: 0, revenue: 0 };
     for (const r of registrations) {
       if (r.passId === 'delegate') counts.delegate += 1;
       else if (r.passId === 'premium') counts.premium += 1;
       else if (r.passId === 'group') counts.group += 1;
       if (r.status !== 'cancelled') counts.revenue += Number(r.passPrice || 0);
-      if (r.paymentStatus === 'paid') counts.paidCount += 1;
-      if (r.paymentStatus === 'verified') counts.verifiedCount += 1;
     }
     return counts;
   }, [registrations]);
@@ -572,8 +567,6 @@ export default function AdminPage() {
       'Institution / Campus',
       'Course / Profession',
       'Workshop',
-      'Payment Status',
-      'Transaction ID / UTR',
       'Status',
       'Created At',
     ];
@@ -592,8 +585,6 @@ export default function AdminPage() {
         r.institution ?? '',
         r.course ?? '',
         r.workshop ?? '',
-        r.paymentStatus ?? 'unpaid',
-        r.transactionId ?? '',
         r.status,
         r.createdAt,
       ]
@@ -817,7 +808,7 @@ export default function AdminPage() {
               </label>
 
               <label className="adm-field">
-                <span>Festival Photo *</span>
+                <span>Festival Photo * (auto-compressed under 9 MB)</span>
                 <input type="file" accept="image/*" onChange={handleGalleryFileSelect} />
               </label>
 
@@ -1026,7 +1017,7 @@ export default function AdminPage() {
               </div>
 
               <label className="adm-field">
-                <span>Guest Photo *</span>
+                <span>Guest Photo * (auto-compressed under 9 MB)</span>
                 <input type="file" accept="image/*" onChange={handlePhotoSelect} />
               </label>
 
@@ -1138,70 +1129,6 @@ export default function AdminPage() {
           )}
         </div>
 
-        <div className="adm-upi-bar">
-          <div className="adm-upi-bar-info">
-            <span className={`adm-upi-dot ${upiId ? 'is-on' : ''}`} />
-            <div>
-              <strong>UPI QR Payment: {upiId ? upiId : 'Not configured'}</strong>
-              <p>
-                {upiId
-                  ? `Registrants scan a live UPI QR for the exact pass amount (${payeeName}).`
-                  : 'Add your UPI ID to show a scannable payment QR code on /register.'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="adm-btn-ghost"
-            onClick={() => {
-              setShowPaymentSettings((v) => !v);
-              setPaymentMessage('');
-            }}
-          >
-            {showPaymentSettings ? 'Close UPI Settings' : upiId ? 'Edit UPI QR' : 'Configure UPI QR'}
-          </button>
-        </div>
-
-        {showPaymentSettings && (
-          <form className="adm-panel adm-upi-form" onSubmit={handleSavePaymentSettings}>
-            <div className="adm-upi-fields">
-              <label className="adm-field">
-                <span>UPI ID (GPay / PhonePe / Paytm)</span>
-                <input
-                  type="text"
-                  placeholder="e.g. mahdiyyah@okaxis"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                />
-              </label>
-              <label className="adm-field">
-                <span>Payee Name</span>
-                <input
-                  type="text"
-                  placeholder="Mahdiyyah Festival"
-                  value={payeeName}
-                  onChange={(e) => setPayeeName(e.target.value)}
-                />
-              </label>
-              <label className="adm-field">
-                <span>Payment Note</span>
-                <input
-                  type="text"
-                  placeholder="Mahdiyyah Festival Pass"
-                  value={qrNote}
-                  onChange={(e) => setQrNote(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="adm-upi-actions">
-              <button type="submit" className="adm-btn-primary" disabled={savingPayment}>
-                {savingPayment ? 'Saving...' : 'Save UPI Settings'}
-              </button>
-              {paymentMessage && <span className="adm-upi-msg">{paymentMessage}</span>}
-            </div>
-          </form>
-        )}
-
         <div className="adm-panel">
           <div className="adm-toolbar">
             <input
@@ -1232,16 +1159,6 @@ export default function AdminPage() {
               <option value="Business">Business</option>
               <option value="Others">Others</option>
             </select>
-            <select
-              value={payFilter}
-              onChange={(e) => setPayFilter(e.target.value)}
-              aria-label="Filter by payment"
-            >
-              <option value="all">All Payments</option>
-              <option value="paid">Paid (Submitted)</option>
-              <option value="verified">Verified</option>
-              <option value="unpaid">Unpaid</option>
-            </select>
           </div>
 
           {loading && registrations.length === 0 ? (
@@ -1254,7 +1171,6 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
-                    <th>Payment &amp; UTR</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1284,10 +1200,6 @@ export default function AdminPage() {
                       </td>
                       <td>
                         <div className="adm-skel adm-skel-pill" />
-                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
-                      </td>
-                      <td>
-                        <div className="adm-skel adm-skel-pill" />
                       </td>
                       <td>
                         <div className="adm-skel adm-skel-pill" style={{ width: 64 }} />
@@ -1313,7 +1225,6 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
-                    <th>Payment &amp; UTR</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1360,23 +1271,6 @@ export default function AdminPage() {
                         {r.institution && <div className="adm-muted">{r.institution}</div>}
                         {r.course && <div className="adm-muted">{r.course}</div>}
                         {r.workshop && <div className="adm-muted">{r.workshop}</div>}
-                      </td>
-                      <td>
-                        <select
-                          className={`adm-status adm-pay--${r.paymentStatus || 'unpaid'}`}
-                          value={r.paymentStatus || 'unpaid'}
-                          onChange={(e) => handlePaymentStatusChange(r.id, e.target.value)}
-                          aria-label={`Payment status for ${r.name}`}
-                        >
-                          <option value="paid">Paid (Verify?)</option>
-                          <option value="verified">Verified ✓</option>
-                          <option value="unpaid">Unpaid</option>
-                        </select>
-                        {r.transactionId ? (
-                          <div className="adm-utr">UTR: {r.transactionId}</div>
-                        ) : (
-                          <div className="adm-muted">No UTR</div>
-                        )}
                       </td>
                       <td>
                         <select
