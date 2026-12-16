@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../../lib/admin-auth';
-import { removeRegistration, updateRegistrationStatus } from '../../../../lib/registrations';
+import { removeRegistration, updateRegistration } from '../../../../lib/registrations';
 
 const VALID_STATUSES = new Set(['confirmed', 'pending', 'cancelled']);
+const VALID_PAYMENT_STATUSES = new Set(['paid', 'verified', 'unpaid']);
 
 export async function PATCH(request, context) {
   if (!(await isAdminAuthenticated())) {
@@ -10,11 +11,27 @@ export async function PATCH(request, context) {
   }
   const { id } = await context.params;
   const body = await request.json();
-  if (!VALID_STATUSES.has(body.status)) {
-    return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+  const updates = {};
+
+  if (body.status !== undefined) {
+    if (!VALID_STATUSES.has(body.status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+    }
+    updates.status = body.status;
   }
 
-  const updated = await updateRegistrationStatus(id, body.status);
+  if (body.paymentStatus !== undefined) {
+    if (!VALID_PAYMENT_STATUSES.has(body.paymentStatus)) {
+      return NextResponse.json({ error: 'Invalid payment status' }, { status: 400 });
+    }
+    updates.paymentStatus = body.paymentStatus;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+  }
+
+  const updated = await updateRegistration(id, updates);
   if (!updated) {
     return NextResponse.json({ error: 'Registration not found' }, { status: 404 });
   }

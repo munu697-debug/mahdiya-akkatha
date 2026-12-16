@@ -165,6 +165,14 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [passFilter, setPassFilter] = useState('all');
   const [occFilter, setOccFilter] = useState('all');
+  const [payFilter, setPayFilter] = useState('all');
+
+  const [showPaymentSettings, setShowPaymentSettings] = useState(false);
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState('Mahdiyyah Festival');
+  const [qrNote, setQrNote] = useState('Mahdiyyah Festival Pass');
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState('');
 
   const [speakerName, setSpeakerName] = useState('');
   const [speakerRole, setSpeakerRole] = useState('');
@@ -211,7 +219,15 @@ export default function AdminPage() {
         setGallery(data.photos || []);
       });
 
-      await Promise.all([regPromise, spkPromise, galPromise]);
+      const payPromise = fetch(`/api/payment-settings${suffix}`, opts).then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        setUpiId(data.upiId || '');
+        setPayeeName(data.payeeName || 'Mahdiyyah Festival');
+        setQrNote(data.qrNote || 'Mahdiyyah Festival Pass');
+      });
+
+      await Promise.all([regPromise, spkPromise, galPromise, payPromise]);
     } finally {
       setLoading(false);
     }
@@ -307,6 +323,45 @@ export default function AdminPage() {
       setPasswordMessage(error?.message ? `Request error: ${error.message}` : 'Network error. Please try again.');
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  const handlePaymentStatusChange = async (id, paymentStatus) => {
+    const res = await fetch(`/api/registrations/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentStatus }),
+    });
+    if (res.ok) {
+      setRegistrations((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, paymentStatus } : item))
+      );
+    }
+  };
+
+  const handleSavePaymentSettings = async (e) => {
+    e.preventDefault();
+    setPaymentMessage('');
+    setSavingPayment(true);
+    try {
+      const res = await fetch('/api/payment-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ upiId, payeeName, qrNote }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPaymentMessage(data.error || 'Could not save UPI settings.');
+      } else {
+        setUpiId(data.upiId || '');
+        setPayeeName(data.payeeName || 'Mahdiyyah Festival');
+        setQrNote(data.qrNote || 'Mahdiyyah Festival Pass');
+        setPaymentMessage(data.upiId ? 'UPI QR settings saved.' : 'UPI QR disabled (no UPI ID).');
+      }
+    } catch {
+      setPaymentMessage('Network error while saving settings.');
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -468,6 +523,8 @@ export default function AdminPage() {
     return registrations.filter((r) => {
       if (passFilter !== 'all' && r.passId !== passFilter) return false;
       if (occFilter !== 'all' && r.occupation !== occFilter) return false;
+      const pStatus = r.paymentStatus || 'unpaid';
+      if (payFilter !== 'all' && pStatus !== payFilter) return false;
       if (!q) return true;
       return [
         r.id,
@@ -481,19 +538,22 @@ export default function AdminPage() {
         r.course,
         r.workshop,
         r.passName,
+        r.transactionId,
       ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [registrations, search, passFilter, occFilter]);
+  }, [registrations, search, passFilter, occFilter, payFilter]);
 
   const stats = useMemo(() => {
-    const counts = { total: registrations.length, delegate: 0, premium: 0, group: 0, revenue: 0 };
+    const counts = { total: registrations.length, delegate: 0, premium: 0, group: 0, revenue: 0, paidCount: 0, verifiedCount: 0 };
     for (const r of registrations) {
       if (r.passId === 'delegate') counts.delegate += 1;
       else if (r.passId === 'premium') counts.premium += 1;
       else if (r.passId === 'group') counts.group += 1;
       if (r.status !== 'cancelled') counts.revenue += Number(r.passPrice || 0);
+      if (r.paymentStatus === 'paid') counts.paidCount += 1;
+      if (r.paymentStatus === 'verified') counts.verifiedCount += 1;
     }
     return counts;
   }, [registrations]);
@@ -512,6 +572,8 @@ export default function AdminPage() {
       'Institution / Campus',
       'Course / Profession',
       'Workshop',
+      'Payment Status',
+      'Transaction ID / UTR',
       'Status',
       'Created At',
     ];
@@ -530,6 +592,8 @@ export default function AdminPage() {
         r.institution ?? '',
         r.course ?? '',
         r.workshop ?? '',
+        r.paymentStatus ?? 'unpaid',
+        r.transactionId ?? '',
         r.status,
         r.createdAt,
       ]
@@ -1051,7 +1115,9 @@ export default function AdminPage() {
               <div className="adm-stat-card">
                 <span>Total Registrations</span>
                 <strong>{stats.total}</strong>
-                <small>₹{stats.revenue.toLocaleString('en-IN')} active revenue</small>
+                <small>
+                  ₹{stats.revenue.toLocaleString('en-IN')} • {stats.paidCount + stats.verifiedCount} paid
+                </small>
               </div>
               <div className="adm-stat-card" style={{ '--stat-accent': '#5A2E8E' }}>
                 <span>Delegate Pass (₹159)</span>
@@ -1072,12 +1138,76 @@ export default function AdminPage() {
           )}
         </div>
 
+        <div className="adm-upi-bar">
+          <div className="adm-upi-bar-info">
+            <span className={`adm-upi-dot ${upiId ? 'is-on' : ''}`} />
+            <div>
+              <strong>UPI QR Payment: {upiId ? upiId : 'Not configured'}</strong>
+              <p>
+                {upiId
+                  ? `Registrants scan a live UPI QR for the exact pass amount (${payeeName}).`
+                  : 'Add your UPI ID to show a scannable payment QR code on /register.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="adm-btn-ghost"
+            onClick={() => {
+              setShowPaymentSettings((v) => !v);
+              setPaymentMessage('');
+            }}
+          >
+            {showPaymentSettings ? 'Close UPI Settings' : upiId ? 'Edit UPI QR' : 'Configure UPI QR'}
+          </button>
+        </div>
+
+        {showPaymentSettings && (
+          <form className="adm-panel adm-upi-form" onSubmit={handleSavePaymentSettings}>
+            <div className="adm-upi-fields">
+              <label className="adm-field">
+                <span>UPI ID (GPay / PhonePe / Paytm)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. mahdiyyah@okaxis"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                />
+              </label>
+              <label className="adm-field">
+                <span>Payee Name</span>
+                <input
+                  type="text"
+                  placeholder="Mahdiyyah Festival"
+                  value={payeeName}
+                  onChange={(e) => setPayeeName(e.target.value)}
+                />
+              </label>
+              <label className="adm-field">
+                <span>Payment Note</span>
+                <input
+                  type="text"
+                  placeholder="Mahdiyyah Festival Pass"
+                  value={qrNote}
+                  onChange={(e) => setQrNote(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="adm-upi-actions">
+              <button type="submit" className="adm-btn-primary" disabled={savingPayment}>
+                {savingPayment ? 'Saving...' : 'Save UPI Settings'}
+              </button>
+              {paymentMessage && <span className="adm-upi-msg">{paymentMessage}</span>}
+            </div>
+          </form>
+        )}
+
         <div className="adm-panel">
           <div className="adm-toolbar">
             <input
               type="search"
               className="adm-search"
-              placeholder="Search by name, phone, email, place, institution..."
+              placeholder="Search by name, phone, email, UTR, place..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1102,6 +1232,16 @@ export default function AdminPage() {
               <option value="Business">Business</option>
               <option value="Others">Others</option>
             </select>
+            <select
+              value={payFilter}
+              onChange={(e) => setPayFilter(e.target.value)}
+              aria-label="Filter by payment"
+            >
+              <option value="all">All Payments</option>
+              <option value="paid">Paid (Submitted)</option>
+              <option value="verified">Verified</option>
+              <option value="unpaid">Unpaid</option>
+            </select>
           </div>
 
           {loading && registrations.length === 0 ? (
@@ -1114,6 +1254,7 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
+                    <th>Payment &amp; UTR</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1143,6 +1284,10 @@ export default function AdminPage() {
                       </td>
                       <td>
                         <div className="adm-skel adm-skel-pill" />
+                        <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                      </td>
+                      <td>
+                        <div className="adm-skel adm-skel-pill" />
                       </td>
                       <td>
                         <div className="adm-skel adm-skel-pill" style={{ width: 64 }} />
@@ -1168,6 +1313,7 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
+                    <th>Payment &amp; UTR</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1214,6 +1360,23 @@ export default function AdminPage() {
                         {r.institution && <div className="adm-muted">{r.institution}</div>}
                         {r.course && <div className="adm-muted">{r.course}</div>}
                         {r.workshop && <div className="adm-muted">{r.workshop}</div>}
+                      </td>
+                      <td>
+                        <select
+                          className={`adm-status adm-pay--${r.paymentStatus || 'unpaid'}`}
+                          value={r.paymentStatus || 'unpaid'}
+                          onChange={(e) => handlePaymentStatusChange(r.id, e.target.value)}
+                          aria-label={`Payment status for ${r.name}`}
+                        >
+                          <option value="paid">Paid (Verify?)</option>
+                          <option value="verified">Verified ✓</option>
+                          <option value="unpaid">Unpaid</option>
+                        </select>
+                        {r.transactionId ? (
+                          <div className="adm-utr">UTR: {r.transactionId}</div>
+                        ) : (
+                          <div className="adm-muted">No UTR</div>
+                        )}
                       </td>
                       <td>
                         <select

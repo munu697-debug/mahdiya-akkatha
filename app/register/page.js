@@ -1,7 +1,8 @@
 'use client';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import './register.css';
 
 const PASS_OPTIONS = [
@@ -9,6 +10,7 @@ const PASS_OPTIONS = [
     id: 'delegate',
     name: 'Delegate Pass',
     price: '₹159',
+    amount: 159,
     accent: '#5A2E8E',
     summary: 'Festival Gift Bag, Side Bag, Tag, Pen & Book',
   },
@@ -16,6 +18,7 @@ const PASS_OPTIONS = [
     id: 'premium',
     name: 'Premium Pass',
     price: '₹349',
+    amount: 349,
     accent: '#EE343E',
     summary: 'All Delegate Gifts + 1 Workshop Access & Voucher',
   },
@@ -23,6 +26,7 @@ const PASS_OPTIONS = [
     id: 'group',
     name: 'Group Pass',
     price: '₹3499',
+    amount: 3499,
     accent: '#51BF9E',
     summary: 'For a group of 25 students (standard delegate gifts)',
   },
@@ -58,38 +62,126 @@ function RegisterFormContent() {
   }, [initialPass]);
 
   const [form, setForm] = useState(INITIAL_FORM);
+  const [paymentSettings, setPaymentSettings] = useState({ upiId: '', payeeName: 'Mahdiyyah Festival', qrNote: 'Mahdiyyah Festival Pass' });
+  const [paymentStep, setPaymentStep] = useState(false);
+  const [transactionId, setTransactionId] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(null);
 
+  useEffect(() => {
+    fetch('/api/payment-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.upiId === 'string') {
+          setPaymentSettings(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const activePass =
     PASS_OPTIONS.find((p) => p.id === selectedPass) || PASS_OPTIONS[0];
+
+  const hasUpi = Boolean(paymentSettings.upiId && paymentSettings.upiId.trim());
+
+  const upiUri = useMemo(() => {
+    if (!hasUpi) return '';
+    const params = new URLSearchParams({
+      pa: paymentSettings.upiId.trim(),
+      pn: paymentSettings.payeeName || 'Mahdiyyah Festival',
+      am: String(activePass.amount),
+      cu: 'INR',
+      tn: `${paymentSettings.qrNote || 'Mahdiyyah Festival Pass'} - ${activePass.name}`,
+    });
+    return `upi://pay?${params.toString()}`;
+  }, [hasUpi, paymentSettings, activePass]);
+
+  useEffect(() => {
+    if (!paymentStep || !upiUri) {
+      setQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(upiUri, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [paymentStep, upiUri]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const submitRegistration = async (txnId = '') => {
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/registrations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, passId: activePass.id }),
+        body: JSON.stringify({
+          ...form,
+          passId: activePass.id,
+          transactionId: txnId.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not submit registration.');
       } else {
         setSubmitted(data.registration);
+        setPaymentStep(false);
+        setTransactionId('');
       }
     } catch {
       setError('Network error. Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (hasUpi && !paymentStep) {
+      setPaymentStep(true);
+      return;
+    }
+    await submitRegistration(transactionId);
+  };
+
+  const handlePaymentSubmit = async (e) => {
+    e.preventDefault();
+    const cleanTxn = transactionId.trim();
+    if (cleanTxn.length < 6) {
+      setError('Please enter a valid UPI Transaction ID / UTR (at least 6 characters).');
+      return;
+    }
+    await submitRegistration(cleanTxn);
+  };
+
+  const handleCopyUpi = async () => {
+    if (!paymentSettings.upiId) return;
+    try {
+      await navigator.clipboard.writeText(paymentSettings.upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -122,6 +214,7 @@ function RegisterFormContent() {
                 onClick={() => {
                   setSelectedPass(p.id);
                   setSubmitted(null);
+                  setPaymentStep(false);
                   setError('');
                 }}
               >
@@ -198,6 +291,18 @@ function RegisterFormContent() {
                     )}
                   </>
                 )}
+                {submitted.transactionId && (
+                  <>
+                    <div>
+                      <span>Payment Status</span>
+                      <strong>Paid via UPI QR</strong>
+                    </div>
+                    <div>
+                      <span>Transaction ID / UTR</span>
+                      <strong>{submitted.transactionId}</strong>
+                    </div>
+                  </>
+                )}
               </div>
               <div className="reg-success-actions">
                 <button
@@ -205,6 +310,8 @@ function RegisterFormContent() {
                   className="reg-btn-primary"
                   onClick={() => {
                     setSubmitted(null);
+                    setPaymentStep(false);
+                    setTransactionId('');
                     setForm(INITIAL_FORM);
                   }}
                 >
@@ -215,6 +322,73 @@ function RegisterFormContent() {
                 </Link>
               </div>
             </div>
+          ) : paymentStep && hasUpi ? (
+            <form className="reg-payment-box" onSubmit={handlePaymentSubmit}>
+              {error && <div className="reg-error">{error}</div>}
+              <div className="reg-payment-head">
+                <span className="reg-payment-badge">Step 2 of 2 • UPI Payment</span>
+                <h2>Scan &amp; Pay {activePass.price}</h2>
+                <p>
+                  Pay exact amount <strong>{activePass.price}</strong> for{' '}
+                  <strong>{activePass.name}</strong> using any UPI app (GPay, PhonePe, Paytm, BHIM).
+                </p>
+              </div>
+
+              <div className="reg-qr-card">
+                <div className="reg-qr-frame">
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt={`UPI QR Code for ${activePass.price}`} />
+                  ) : (
+                    <div className="reg-qr-loading">Generating QR...</div>
+                  )}
+                </div>
+                <div className="reg-qr-meta">
+                  <div className="reg-qr-amount">{activePass.price}</div>
+                  <div className="reg-qr-payee">{paymentSettings.payeeName}</div>
+                  <div className="reg-qr-upi-row">
+                    <code>{paymentSettings.upiId}</code>
+                    <button type="button" className="reg-copy-btn" onClick={handleCopyUpi}>
+                      {copiedUpi ? 'Copied ✓' : 'Copy UPI'}
+                    </button>
+                  </div>
+                  <a href={upiUri} className="reg-upi-app-btn">
+                    Open in UPI App ↗
+                  </a>
+                </div>
+              </div>
+
+              <label className="reg-field">
+                <span>
+                  UPI Transaction ID / UTR Number <em>*</em>
+                </span>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  placeholder="Enter 12-digit UTR / Transaction ID after payment"
+                  value={transactionId}
+                  onChange={(e) => setTransactionId(e.target.value)}
+                />
+              </label>
+
+              <div className="reg-payment-actions">
+                <button
+                  type="button"
+                  className="reg-btn-secondary"
+                  onClick={() => {
+                    setPaymentStep(false);
+                    setError('');
+                  }}
+                >
+                  ← Edit Details
+                </button>
+                <button type="submit" className="reg-btn-primary" disabled={submitting}>
+                  {submitting
+                    ? 'Confirming...'
+                    : `Confirm Payment & Register (${activePass.price})`}
+                </button>
+              </div>
+            </form>
           ) : (
             <form key={activePass.id} className="reg-form" onSubmit={handleSubmit}>
               {error && <div className="reg-error">{error}</div>}
@@ -429,7 +603,9 @@ function RegisterFormContent() {
                 >
                   {submitting
                     ? 'Submitting...'
-                    : `Complete Registration (${activePass.price})`}
+                    : hasUpi
+                      ? `Proceed to Pay (${activePass.price}) →`
+                      : `Complete Registration (${activePass.price})`}
                 </button>
               </div>
             </form>

@@ -31,6 +31,22 @@ export async function POST(request) {
     const passInfo = PASS_CATALOG[passKey];
 
     const id = `MFL-${Date.now().toString(36).toUpperCase()}`;
+    const transactionId = String(body.transactionId ?? '').trim();
+    const paymentMeta = transactionId
+      ? {
+          paymentStatus: 'paid',
+          paymentMethod: 'UPI QR',
+          transactionId,
+          paidAmount: passInfo.price,
+          paidAt: new Date().toISOString(),
+        }
+      : {
+          paymentStatus: 'unpaid',
+          paymentMethod: null,
+          transactionId: null,
+          paidAmount: 0,
+          paidAt: null,
+        };
     let record;
 
     if (passInfo.id === 'group') {
@@ -62,6 +78,7 @@ export async function POST(request) {
         course: null,
         workshop: null,
         status: 'confirmed',
+        ...paymentMeta,
         createdAt: new Date().toISOString(),
       };
     } else {
@@ -115,6 +132,7 @@ export async function POST(request) {
         course: course || null,
         workshop: passInfo.id === 'premium' ? workshop : null,
         status: 'confirmed',
+        ...paymentMeta,
         createdAt: new Date().toISOString(),
       };
     }
