@@ -145,6 +145,13 @@ export default function Home() {
             <img src="/footer-ribbon.png" alt="" />
           </div>
         </div>
+        <a
+          className="home-gizmo-link"
+          href="https://wa.me/919845879017"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Branding & UI Design : Gizmodesign +91 9845879017 on WhatsApp"
+        />
         <span id="programme" className="section-anchor programme" /><span id="speakers" className="section-anchor speakers" /><span id="gallery" className="section-anchor gallery" />
       </div>
     </main>

@@ -680,3 +680,20 @@
     font-size: 4.4vw;
   }
 }
+.home-gizmo-link {
+  position: absolute;
+  z-index: 4;
+  left: 66vw;
+  bottom: 5.2vw;
+  width: 29vw;
+  height: 2.3vw;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .home-gizmo-link {
+    left: 13vw;
+    bottom: 18.5vw;
+    width: 62vw;
+    height: 12.5vw;
+  }
+}
