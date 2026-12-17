@@ -133,6 +133,12 @@ export default function SpeakersPage() {
         </a>
       </div>
       <button className="speaker-footer-register" aria-label="Registration" onClick={() => router.push('/register')} />
+      <div className="speaker-footer-ribbon" aria-hidden="true">
+        <div className="speaker-ribbon-marquee-track">
+          <img src="/footer-ribbon.png" alt="" />
+          <img src="/footer-ribbon.png" alt="" />
+        </div>
+      </div>
     </div>
   </main>;
 }

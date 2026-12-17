@@ -237,6 +237,7 @@
   .gallery-nav a:not(.current)::after { display: none; }
   .gallery-credits { width: 73%; flex-direction: column; gap: 5vw; font-size: 3.8vw; }
   .gallery-credits b { display: block; }
+  .gallery-bottom-ribbon-track { width: 725%; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .gallery-nav a,
