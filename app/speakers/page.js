@@ -109,6 +109,29 @@ export default function SpeakersPage() {
       </section>
       <button className="speaker-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} />
       {menuOpen && <nav className="speaker-mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => { setMenuOpen(false); router.push('/register'); }}>Registration</button></nav>}
+      <div className="speaker-footer-event-info">
+        <p className="speaker-footer-event-date">
+          <span className="speaker-footer-date-day">02</span> January 2027
+        </p>
+        <p className="speaker-footer-event-venue">
+          Sheraz Residential Campus<br />
+          Alachully, Kottakkal
+        </p>
+      </div>
+      <div className="speaker-footer-org-info">
+        <h2 className="speaker-footer-org-title">
+          <span className="speaker-footer-org-purple">Mahdiyyah<br className="speaker-footer-org-break" /> Festival of </span>
+          <span className="speaker-footer-org-green">Letters</span>
+        </h2>
+        <p className="speaker-footer-org-name">Mahdiyyah Alumnae Association</p>
+        <p className="speaker-footer-org-address">
+          Chemmad, Tirurangadi,<br />
+          Malappuram, Kerala, India.
+        </p>
+        <a className="speaker-footer-org-email" href="mailto:mahdiyyahalumnae@dhiu.in">
+          mahdiyyahalumnae@dhiu.in
+        </a>
+      </div>
       <button className="speaker-footer-register" aria-label="Registration" onClick={() => router.push('/register')} />
     </div>
   </main>;

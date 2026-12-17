@@ -394,3 +394,141 @@
   width: 54%;
   margin-top: 7px;
 }
+
+/* HTML/CSS footer text overlays matching Home */
+.speaker-footer-event-info {
+  position: absolute;
+  z-index: 3;
+  left: 7.5%;
+  top: 89.0%;
+  width: 28.5%;
+  height: 3.3%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-family: 'Poppins', Arial, sans-serif;
+}
+.speaker-footer-event-date {
+  margin: 0;
+  font-family: 'Poppins', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #111;
+}
+.speaker-footer-date-day {
+  font-weight: 700;
+  color: #ee9414;
+}
+.speaker-footer-event-venue {
+  margin: 0.25vw 0 0;
+  font-family: 'Poppins', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #111;
+}
+
+.speaker-footer-org-info {
+  position: absolute;
+  z-index: 3;
+  left: 51.5%;
+  top: 85.2%;
+  width: 41.0%;
+  height: 9.0%;
+  padding-left: 2%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-family: 'Poppins', Arial, sans-serif;
+  color: #222;
+}
+.speaker-footer-org-title {
+  margin: 0;
+  font-family: 'FH Lecturis Rounded', Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(16px, 2.05vw, 31px);
+  line-height: 1.15;
+}
+.speaker-footer-org-break {
+  display: none;
+}
+.speaker-footer-org-purple {
+  color: #5a2e8e;
+}
+.speaker-footer-org-green {
+  color: #28a677;
+}
+.speaker-footer-org-name {
+  margin: 0.85vw 0 0;
+  font-family: 'Poppins', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #222;
+}
+.speaker-footer-org-address {
+  margin: 0.9vw 0 0;
+  font-family: 'Poppins', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #222;
+}
+.speaker-footer-org-email {
+  margin: 1.7vw 0 0;
+  font-family: 'Poppins', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #222;
+  text-decoration: none;
+  align-self: flex-start;
+}
+.speaker-footer-org-email:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  .speaker-footer-event-info {
+    left: 10%;
+    top: 73.6%;
+    width: 80%;
+    height: 3.0%;
+  }
+  .speaker-footer-event-date {
+    font-size: 5.5vw;
+  }
+  .speaker-footer-event-venue {
+    margin-top: 1vw;
+    font-size: 4.1vw;
+  }
+
+  .speaker-footer-org-info {
+    left: 10%;
+    top: 81.5%;
+    width: 84%;
+    height: 9.0%;
+  }
+  .speaker-footer-org-title {
+    font-size: 8.2vw;
+    line-height: 1.2;
+  }
+  .speaker-footer-org-break {
+    display: inline;
+  }
+  .speaker-footer-org-name {
+    margin-top: 3.5vw;
+    font-size: 6.0vw;
+  }
+  .speaker-footer-org-address {
+    margin-top: 3.5vw;
+    font-size: 4.1vw;
+  }
+  .speaker-footer-org-email {
+    margin-top: 6vw;
+    font-size: 4.5vw;
+  }
+}

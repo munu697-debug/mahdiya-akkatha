@@ -72,13 +72,20 @@ export default function Home() {
         <img className="quill" src="/quill.png" alt="" /><img className="gears" src="/gears.png" alt="" /><img className="camera" src="/camera.webp" alt="" />
       </section>
       <div className="remaining-design">
-        <img className="desktop-design-img" src="/landing-desktop-no-footer.webp" alt="Festival information" decoding="async" />
+        <img className="desktop-design-img" src="/landing-desktop-no-footer.webp" alt="Festival information" width={1512} height={4503} decoding="async" />
         <div className="phone-design-slices">
-          <img className="phone-slice-top" src="/landing-phone-top.webp" alt="Festival information" decoding="async" />
+          <img className="phone-slice-top" src="/landing-phone-top.webp" alt="Festival information" width={402} height={1430} decoding="async" />
           <div className="phone-slice-passes-bg" aria-hidden="true" />
-          <img className="phone-slice-about" src="/landing-phone-about.webp" alt="" loading="lazy" decoding="async" />
+          <img className="phone-slice-about" src="/landing-phone-about.webp" alt="" width={402} height={550} decoding="async" />
           <div className="phone-slice-about-bg" aria-hidden="true" />
-          <img className="phone-slice-bottom" src="/landing-phone-bottom.webp" alt="" loading="lazy" decoding="async" />
+          <img className="phone-slice-bottom" src="/landing-phone-bottom.webp" alt="" width={402} height={1752} decoding="async" />
+        </div>
+        <div className="countdown-banner" aria-label="Festival countdown">
+          <span className="countdown-number">30</span>
+          <div className="countdown-copy">
+            <p className="countdown-heading">Days to Go</p>
+            <p className="countdown-sub">Mahdiyyah Festival<br />of letters 2k26</p>
+          </div>
         </div>
         <button type="button" className="pass-book-btn" onClick={() => router.push('/register')}>
           <span className="pass-book-arrow" aria-hidden="true">↘</span>
@@ -122,6 +129,10 @@ export default function Home() {
             <img src="/footer-ribbon.png" alt="" />
           </div>
         </div>
+        <h2 className="about-mfl-heading">
+          <span className="about-mfl-white">About </span>
+          <span className="about-mfl-yellow">MFL</span>
+        </h2>
         <div className="about-mfl-text">
           <ScrollReveal splitBy="words" baseOpacity={0.14} blurStrength={2} baseOffset={5}>
             {"Akkatha is a literary and cultural festival dedicated to exploring the histories, experiences and contributions of women, particularly those overlooked in historical and academic discussions. It focuses on the rich yet underexplored heritage of Kerala\u2019s Muslim women, seeking to recognise their intellectual, cultural, educational and social contributions.\nThe festival examines diverse subjects, including religious education, Islamic scholarship, spirituality, literature, social reform, art and public life. It explores how women have preserved knowledge, shaped traditions and contributed to the development of their communities across generations.\nThrough literature, historical studies, academic discussions, artistic expressions and critical engagement, Akkatha creates a platform to explore women\u2019s intellectual heritage, literary traditions, educational experiences and evolving social roles. It encourages further research, documentation, creative expression and meaningful dialogue on subjects that have received limited attention.\nBringing together scholars, writers, researchers, artists and young participants, Akkatha seeks to integrate women\u2019s experiences and contributions into wider academic and cultural conversations. It provides opportunities for women to share their perspectives, present their ideas, question existing narratives and actively participate in shaping historical understanding.\nBy revisiting overlooked histories and celebrating intellectual and cultural achievements, Akkatha aims to preserve collective memory, inspire future generations and foster a more inclusive understanding of Kerala\u2019s heritage."}
@@ -132,6 +143,22 @@ export default function Home() {
             <img className="venue-plan-img" src={VENUE_PLAN_IMAGE} alt="Venue Plan" decoding="async" />
           ) : null}
         </div>
+        <div className="venue-plan-heading">
+          <h2>
+            <span className="venue-blue">Venue </span>
+            <span className="venue-orange">Plan</span>
+          </h2>
+          <p>Where Every Moment Finds Its Place</p>
+        </div>
+        <div className="footer-event-info">
+          <p className="footer-event-date">
+            <span className="footer-date-day">02</span> January 2027
+          </p>
+          <p className="footer-event-venue">
+            Sheraz Residential Campus<br />
+            Alachully, Kottakkal
+          </p>
+        </div>
         <button
           type="button"
           className="footer-register-btn"
@@ -139,6 +166,20 @@ export default function Home() {
         >
           Registration <span aria-hidden="true"><ArrowDownRight /></span>
         </button>
+        <div className="footer-org-info">
+          <h2 className="footer-org-title">
+            <span className="footer-org-purple">Mahdiyyah<br className="footer-org-break" /> Festival of </span>
+            <span className="footer-org-green">Letters</span>
+          </h2>
+          <p className="footer-org-name">Mahdiyyah Alumnae Association</p>
+          <p className="footer-org-address">
+            Chemmad, Tirurangadi,<br />
+            Malappuram, Kerala, India.
+          </p>
+          <a className="footer-org-email" href="mailto:mahdiyyahalumnae@dhiu.in">
+            mahdiyyahalumnae@dhiu.in
+          </a>
+        </div>
         <div className="home-footer-ribbon" aria-hidden="true">
           <div className="ribbon-marquee-track">
             <img src="/footer-ribbon.png" alt="" />
