@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 
 const REVEAL_SELECTORS = [
   '.pass-card-box',
+  '.orange-title',
   '.speakers-heading',
   '.speakers-search-bar',
   '.speaker-card:not(.speaker-card-skel)',

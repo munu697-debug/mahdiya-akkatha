@@ -41,9 +41,9 @@ export default function SpeakersPage() {
 
   return <main className="speakers-page">
     <div className="speakers-design">
-      <picture><source media="(max-width: 600px)" srcSet="/speakers-phone-no-butterflies.webp" /><img src="/speakers-desktop-no-butterflies.webp" alt="Speakers at Mahdiyyah Festival of Letters" decoding="async" /></picture><picture className="speakers-full-line"><source media="(max-width: 600px)" srcSet="/speakers-phone-line.png" /><img src="/full-width-line.png" alt="" /></picture><picture className="speakers-butterflies"><source media="(max-width: 600px)" srcSet="/butterflies-phone.webp" /><img src="/butterflies-desktop.webp" alt="" decoding="async" /></picture><picture className="speakers-mic"><source media="(max-width: 600px)" srcSet="/speakers-mic-phone.webp" /><img src="/speakers-mic-desktop.webp" alt="" decoding="async" /></picture><img className="speakers-crossed-ribbon" src="/crossed-ribbon.webp" alt="" decoding="async" />
+      <picture><source media="(max-width: 600px)" srcSet="/speakers-phone-no-butterflies.webp" /><img src="/speakers-desktop-no-butterflies.webp" alt="Speakers at Mahdiyyah Festival of Letters" decoding="async" /></picture><picture className="speakers-full-line"><source media="(max-width: 600px)" srcSet="/speakers-phone-line.webp" /><img src="/full-width-line.webp" alt="" /></picture><picture className="speakers-butterflies"><source media="(max-width: 600px)" srcSet="/butterflies-phone.webp" /><img src="/butterflies-desktop.webp" alt="" decoding="async" /></picture><picture className="speakers-mic"><source media="(max-width: 600px)" srcSet="/speakers-mic-phone.webp" /><img src="/speakers-mic-desktop.webp" alt="" decoding="async" /></picture><img className="speakers-crossed-ribbon" src="/crossed-ribbon.webp" alt="" decoding="async" />
       <header className="speaker-header">
-        <a href="/" className="speaker-logos" aria-label="Mahdiyyah Festival of Letters home"><img src="/gallery-logo.png" alt="" /><span /><img src="/gallery-festival-logo.png" alt="Mahdiyyah Festival of Letters" /></a>
+        <a href="/" className="speaker-logos" aria-label="Mahdiyyah Festival of Letters home"><img src="/gallery-logo.webp" alt="" /><span /><img src="/gallery-festival-logo.webp" alt="Mahdiyyah Festival of Letters" /></a>
         <nav className="speaker-nav" aria-label="Main navigation">
           <a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => router.push('/register')}>Registration</button>
         </nav>
@@ -135,8 +135,8 @@ export default function SpeakersPage() {
       <button className="speaker-footer-register" aria-label="Registration" onClick={() => router.push('/register')} />
       <div className="speaker-footer-ribbon" aria-hidden="true">
         <div className="speaker-ribbon-marquee-track">
-          <img src="/footer-ribbon.png" alt="" />
-          <img src="/footer-ribbon.png" alt="" />
+          <img src="/footer-ribbon.webp" alt="" />
+          <img src="/footer-ribbon.webp" alt="" />
         </div>
       </div>
     </div>

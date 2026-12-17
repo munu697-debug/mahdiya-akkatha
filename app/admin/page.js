@@ -628,7 +628,7 @@ export default function AdminPage() {
       <main className="adm-login-page">
         <form className="adm-login-card" onSubmit={handleLogin}>
           <div className="adm-login-brand">
-            <img src="/logo.png" alt="Mahdiyyah" />
+            <img src="/logo.webp" alt="Mahdiyyah" />
           </div>
           <h1>Admin CMS</h1>
           <p>Sign in to manage Mahdiyyah Festival registrations and passes.</p>

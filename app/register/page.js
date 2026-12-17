@@ -103,9 +103,9 @@ function RegisterFormContent() {
     <main className="reg-page">
       <header className="reg-header">
         <Link href="/" className="reg-brand" aria-label="Back to Home">
-          <img src="/logo.png" alt="Mahdiyyah" />
+          <img src="/logo.webp" alt="Mahdiyyah" />
           <span className="reg-brand-sep" />
-          <img src="/festival-logo.png" alt="Festival of Letters" />
+          <img src="/festival-logo.webp" alt="Festival of Letters" />
         </Link>
         <div className="reg-header-actions">
           <Link href="/" className="reg-back-link">
