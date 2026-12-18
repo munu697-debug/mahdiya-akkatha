@@ -33,10 +33,10 @@ const PASSES = [
   {
     id: 'premium',
     name: 'Premium Pass',
-    price: '₹349',
+    price: '₹649',
     features: [
       'All Delegate Pass Gifts',
-      'Workshop Voucher',
+      'Book Voucher',
       'Access to any ONE Workshop of choice during the festival',
     ],
   },

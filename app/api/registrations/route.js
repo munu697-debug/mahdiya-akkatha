@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../lib/admin-auth';
 import { invalidateCache } from '../../../lib/cache';
 import { createRegistration, PASS_CATALOG, readRegistrations } from '../../../lib/registrations';
+import { readWorkshops } from '../../../lib/workshops';
 
 const VALID_OCCUPATIONS = new Set([
   'Student',
@@ -9,8 +10,6 @@ const VALID_OCCUPATIONS = new Set([
   'Business',
   'Others',
 ]);
-
-const VALID_WORKSHOPS = new Set(['Workshop 1', 'Workshop 2']);
 
 export async function GET(request) {
   if (!(await isAdminAuthenticated())) {
@@ -110,11 +109,14 @@ export async function POST(request) {
           { status: 400 }
         );
       }
-      if (passInfo.id === 'premium' && !VALID_WORKSHOPS.has(workshop)) {
-        return NextResponse.json(
-          { error: 'Please select a workshop to attend.' },
-          { status: 400 }
-        );
+      if (passInfo.id === 'premium') {
+        const availableWorkshops = await readWorkshops();
+        if (!availableWorkshops.includes(workshop)) {
+          return NextResponse.json(
+            { error: 'Please select a workshop to attend.' },
+            { status: 400 }
+          );
+        }
       }
 
       record = {

@@ -16,10 +16,10 @@ const PASS_OPTIONS = [
   {
     id: 'premium',
     name: 'Premium Pass',
-    price: '₹349',
-    amount: 349,
+    price: '₹649',
+    amount: 649,
     accent: '#EE343E',
-    summary: 'All Delegate Gifts + 1 Workshop Access & Voucher',
+    summary: 'All Delegate Gifts + 1 Workshop Access & Book Voucher',
   },
   {
     id: 'group',
@@ -32,7 +32,7 @@ const PASS_OPTIONS = [
 ];
 
 const OCCUPATIONS = ['Student', 'Working Professional', 'Business', 'Others'];
-const WORKSHOPS = ['Workshop 1', 'Workshop 2'];
+const DEFAULT_WORKSHOPS = ['Workshop 1', 'Workshop 2'];
 
 const INITIAL_FORM = {
   name: '',
@@ -61,7 +61,27 @@ function RegisterFormContent() {
   }, [initialPass]);
 
   const [form, setForm] = useState(INITIAL_FORM);
+  const [workshops, setWorkshops] = useState(DEFAULT_WORKSHOPS);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/workshops', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.workshops) || data.workshops.length === 0) return;
+        setWorkshops(data.workshops);
+        setForm((prev) =>
+          prev.workshop && !data.workshops.includes(prev.workshop)
+            ? { ...prev, workshop: '' }
+            : prev
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(null);
 
@@ -428,7 +448,7 @@ function RegisterFormContent() {
                       <option value="" disabled>
                         Select workshop
                       </option>
-                      {WORKSHOPS.map((ws) => (
+                      {workshops.map((ws) => (
                         <option key={ws} value={ws}>
                           {ws}
                         </option>

@@ -215,6 +215,11 @@ export default function AdminPage() {
   const [registrations, setRegistrations] = useState([]);
   const [speakers, setSpeakers] = useState([]);
   const [gallery, setGallery] = useState([]);
+  const [workshops, setWorkshops] = useState(['Workshop 1', 'Workshop 2']);
+  const [workshopDrafts, setWorkshopDrafts] = useState(['Workshop 1', 'Workshop 2']);
+  const [savingWorkshops, setSavingWorkshops] = useState(false);
+  const [workshopError, setWorkshopError] = useState('');
+  const [workshopMessage, setWorkshopMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [search, setSearch] = useState('');
@@ -266,7 +271,16 @@ export default function AdminPage() {
         setGallery(data.photos || []);
       });
 
-      await Promise.all([regPromise, spkPromise, galPromise]);
+      const wsPromise = fetch(`/api/workshops${suffix}`, opts).then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.workshops) && data.workshops.length > 0) {
+          setWorkshops(data.workshops);
+          setWorkshopDrafts(data.workshops);
+        }
+      });
+
+      await Promise.all([regPromise, spkPromise, galPromise, wsPromise]);
     } finally {
       setLoading(false);
     }
@@ -450,6 +464,80 @@ export default function AdminPage() {
     const res = await fetch(`/api/speakers/${id}`, { method: 'DELETE' });
     if (res.ok) {
       setSpeakers((prev) => prev.filter((s) => s.id !== id));
+    }
+  };
+
+  const handleWorkshopCountChange = (rawCount) => {
+    const parsed = parseInt(rawCount, 10);
+    if (Number.isNaN(parsed)) return;
+    const nextCount = Math.max(1, Math.min(50, parsed));
+    setWorkshopError('');
+    setWorkshopMessage('');
+    setWorkshopDrafts((prev) => {
+      if (nextCount === prev.length) return prev;
+      if (nextCount < prev.length) return prev.slice(0, nextCount);
+      const next = [...prev];
+      for (let i = prev.length; i < nextCount; i++) {
+        next.push(`Workshop ${i + 1}`);
+      }
+      return next;
+    });
+  };
+
+  const handleWorkshopNameChange = (index, value) => {
+    setWorkshopError('');
+    setWorkshopMessage('');
+    setWorkshopDrafts((prev) => prev.map((item, idx) => (idx === index ? value : item)));
+  };
+
+  const handleAddWorkshopRow = () => {
+    if (workshopDrafts.length >= 50) return;
+    setWorkshopError('');
+    setWorkshopMessage('');
+    setWorkshopDrafts((prev) => [...prev, `Workshop ${prev.length + 1}`]);
+  };
+
+  const handleRemoveWorkshopRow = (index) => {
+    if (workshopDrafts.length <= 1) return;
+    setWorkshopError('');
+    setWorkshopMessage('');
+    setWorkshopDrafts((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleSaveWorkshops = async (e) => {
+    e.preventDefault();
+    setWorkshopError('');
+    setWorkshopMessage('');
+    const cleaned = workshopDrafts.map((w) => w.trim());
+    if (cleaned.some((w) => !w)) {
+      setWorkshopError('Please enter a name for every workshop.');
+      return;
+    }
+    const unique = new Set(cleaned.map((w) => w.toLowerCase()));
+    if (unique.size !== cleaned.length) {
+      setWorkshopError('Workshop names must be unique.');
+      return;
+    }
+
+    setSavingWorkshops(true);
+    try {
+      const res = await fetch('/api/workshops', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workshops: cleaned }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setWorkshopError(data.error || 'Could not save workshops.');
+        return;
+      }
+      setWorkshops(data.workshops);
+      setWorkshopDrafts(data.workshops);
+      setWorkshopMessage('Workshops updated! Registration form is now live with these options.');
+    } catch {
+      setWorkshopError('Network error while saving workshops.');
+    } finally {
+      setSavingWorkshops(false);
     }
   };
 
@@ -786,6 +874,15 @@ export default function AdminPage() {
           >
             Gallery Photos ({gallery.length})
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'workshops'}
+            className={`adm-tab ${activeTab === 'workshops' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('workshops')}
+          >
+            Workshops ({workshops.length})
+          </button>
         </div>
 
         {activeTab === 'gallery' ? (
@@ -942,7 +1039,86 @@ export default function AdminPage() {
                 <div className="adm-empty">
                   No gallery photos uploaded yet. Use the form to add festival photos.
                 </div>
-              ) : (
+              ) : activeTab === 'workshops' ? (
+          <div key="workshops-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleSaveWorkshops}>
+              <h2>Manage Workshops</h2>
+              <p className="adm-muted">
+                Set how many workshops are available and customize their names. These appear in the Premium Pass registration form.
+              </p>
+              {workshopError && <div className="adm-alert">{workshopError}</div>}
+              {workshopMessage && <div className="adm-success-banner">{workshopMessage}</div>}
+
+              <label className="adm-field">
+                <span>Number of Workshops *</span>
+                <div className="adm-ws-count-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={workshopDrafts.length}
+                    onChange={(e) => handleWorkshopCountChange(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-ghost"
+                    onClick={handleAddWorkshopRow}
+                    disabled={workshopDrafts.length >= 50}
+                  >
+                    + Add Workshop
+                  </button>
+                </div>
+              </label>
+
+              <div className="adm-ws-list">
+                {workshopDrafts.map((wsName, idx) => (
+                  <div key={idx} className="adm-ws-row">
+                    <label className="adm-field adm-ws-field">
+                      <span>Workshop {idx + 1} Name *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`e.g. Workshop ${idx + 1}`}
+                        value={wsName}
+                        onChange={(e) => handleWorkshopNameChange(idx, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="adm-btn-danger-ghost adm-ws-remove"
+                      onClick={() => handleRemoveWorkshopRow(idx)}
+                      disabled={workshopDrafts.length <= 1}
+                      title="Remove workshop"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="adm-btn-primary" disabled={savingWorkshops}>
+                {savingWorkshops ? 'Saving...' : 'Save Workshops'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-speakers-header">
+                <h2>Current Registration Dropdown ({workshops.length})</h2>
+              </div>
+              <p className="adm-muted" style={{ marginBottom: 14 }}>
+                Attendees selecting the Premium Pass (₹649) will choose one of these workshops:
+              </p>
+              <div className="adm-ws-preview-list">
+                {workshops.map((ws, idx) => (
+                  <div key={ws} className="adm-ws-preview-item">
+                    <span className="adm-ws-badge">{idx + 1}</span>
+                    <strong>{ws}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
                 <div className="adm-gallery-grid">
                   {gallery.map((p) => (
                     <div key={p.id} className="adm-gallery-item">
@@ -1068,7 +1244,86 @@ export default function AdminPage() {
                 <div className="adm-empty">
                   No speakers added yet. Use the form to add guests with their photo and name.
                 </div>
-              ) : (
+              ) : activeTab === 'workshops' ? (
+          <div key="workshops-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleSaveWorkshops}>
+              <h2>Manage Workshops</h2>
+              <p className="adm-muted">
+                Set how many workshops are available and customize their names. These appear in the Premium Pass registration form.
+              </p>
+              {workshopError && <div className="adm-alert">{workshopError}</div>}
+              {workshopMessage && <div className="adm-success-banner">{workshopMessage}</div>}
+
+              <label className="adm-field">
+                <span>Number of Workshops *</span>
+                <div className="adm-ws-count-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={workshopDrafts.length}
+                    onChange={(e) => handleWorkshopCountChange(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-ghost"
+                    onClick={handleAddWorkshopRow}
+                    disabled={workshopDrafts.length >= 50}
+                  >
+                    + Add Workshop
+                  </button>
+                </div>
+              </label>
+
+              <div className="adm-ws-list">
+                {workshopDrafts.map((wsName, idx) => (
+                  <div key={idx} className="adm-ws-row">
+                    <label className="adm-field adm-ws-field">
+                      <span>Workshop {idx + 1} Name *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`e.g. Workshop ${idx + 1}`}
+                        value={wsName}
+                        onChange={(e) => handleWorkshopNameChange(idx, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="adm-btn-danger-ghost adm-ws-remove"
+                      onClick={() => handleRemoveWorkshopRow(idx)}
+                      disabled={workshopDrafts.length <= 1}
+                      title="Remove workshop"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="adm-btn-primary" disabled={savingWorkshops}>
+                {savingWorkshops ? 'Saving...' : 'Save Workshops'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-speakers-header">
+                <h2>Current Registration Dropdown ({workshops.length})</h2>
+              </div>
+              <p className="adm-muted" style={{ marginBottom: 14 }}>
+                Attendees selecting the Premium Pass (₹649) will choose one of these workshops:
+              </p>
+              <div className="adm-ws-preview-list">
+                {workshops.map((ws, idx) => (
+                  <div key={ws} className="adm-ws-preview-item">
+                    <span className="adm-ws-badge">{idx + 1}</span>
+                    <strong>{ws}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
                 <div className="adm-speakers-grid">
                   {speakers.map((s) => (
                     <div key={s.id} className="adm-speaker-item">
@@ -1090,6 +1345,85 @@ export default function AdminPage() {
               )}
             </div>
           </div>
+        ) : activeTab === 'workshops' ? (
+          <div key="workshops-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleSaveWorkshops}>
+              <h2>Manage Workshops</h2>
+              <p className="adm-muted">
+                Set how many workshops are available and customize their names. These appear in the Premium Pass registration form.
+              </p>
+              {workshopError && <div className="adm-alert">{workshopError}</div>}
+              {workshopMessage && <div className="adm-success-banner">{workshopMessage}</div>}
+
+              <label className="adm-field">
+                <span>Number of Workshops *</span>
+                <div className="adm-ws-count-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={workshopDrafts.length}
+                    onChange={(e) => handleWorkshopCountChange(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-ghost"
+                    onClick={handleAddWorkshopRow}
+                    disabled={workshopDrafts.length >= 50}
+                  >
+                    + Add Workshop
+                  </button>
+                </div>
+              </label>
+
+              <div className="adm-ws-list">
+                {workshopDrafts.map((wsName, idx) => (
+                  <div key={idx} className="adm-ws-row">
+                    <label className="adm-field adm-ws-field">
+                      <span>Workshop {idx + 1} Name *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`e.g. Workshop ${idx + 1}`}
+                        value={wsName}
+                        onChange={(e) => handleWorkshopNameChange(idx, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="adm-btn-danger-ghost adm-ws-remove"
+                      onClick={() => handleRemoveWorkshopRow(idx)}
+                      disabled={workshopDrafts.length <= 1}
+                      title="Remove workshop"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="adm-btn-primary" disabled={savingWorkshops}>
+                {savingWorkshops ? 'Saving...' : 'Save Workshops'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-speakers-header">
+                <h2>Current Registration Dropdown ({workshops.length})</h2>
+              </div>
+              <p className="adm-muted" style={{ marginBottom: 14 }}>
+                Attendees selecting the Premium Pass (₹649) will choose one of these workshops:
+              </p>
+              <div className="adm-ws-preview-list">
+                {workshops.map((ws, idx) => (
+                  <div key={ws} className="adm-ws-preview-item">
+                    <span className="adm-ws-badge">{idx + 1}</span>
+                    <strong>{ws}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         ) : (
           <>
         <div className="adm-stats">
@@ -1101,7 +1435,86 @@ export default function AdminPage() {
                 <div className="adm-skel adm-skel-line" />
               </div>
             ))
-          ) : (
+          ) : activeTab === 'workshops' ? (
+          <div key="workshops-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleSaveWorkshops}>
+              <h2>Manage Workshops</h2>
+              <p className="adm-muted">
+                Set how many workshops are available and customize their names. These appear in the Premium Pass registration form.
+              </p>
+              {workshopError && <div className="adm-alert">{workshopError}</div>}
+              {workshopMessage && <div className="adm-success-banner">{workshopMessage}</div>}
+
+              <label className="adm-field">
+                <span>Number of Workshops *</span>
+                <div className="adm-ws-count-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={workshopDrafts.length}
+                    onChange={(e) => handleWorkshopCountChange(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-ghost"
+                    onClick={handleAddWorkshopRow}
+                    disabled={workshopDrafts.length >= 50}
+                  >
+                    + Add Workshop
+                  </button>
+                </div>
+              </label>
+
+              <div className="adm-ws-list">
+                {workshopDrafts.map((wsName, idx) => (
+                  <div key={idx} className="adm-ws-row">
+                    <label className="adm-field adm-ws-field">
+                      <span>Workshop {idx + 1} Name *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`e.g. Workshop ${idx + 1}`}
+                        value={wsName}
+                        onChange={(e) => handleWorkshopNameChange(idx, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="adm-btn-danger-ghost adm-ws-remove"
+                      onClick={() => handleRemoveWorkshopRow(idx)}
+                      disabled={workshopDrafts.length <= 1}
+                      title="Remove workshop"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="adm-btn-primary" disabled={savingWorkshops}>
+                {savingWorkshops ? 'Saving...' : 'Save Workshops'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-speakers-header">
+                <h2>Current Registration Dropdown ({workshops.length})</h2>
+              </div>
+              <p className="adm-muted" style={{ marginBottom: 14 }}>
+                Attendees selecting the Premium Pass (₹649) will choose one of these workshops:
+              </p>
+              <div className="adm-ws-preview-list">
+                {workshops.map((ws, idx) => (
+                  <div key={ws} className="adm-ws-preview-item">
+                    <span className="adm-ws-badge">{idx + 1}</span>
+                    <strong>{ws}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
             <>
               <div className="adm-stat-card">
                 <span>Total Registrations</span>
@@ -1116,7 +1529,7 @@ export default function AdminPage() {
                 <small>Standard delegate passes</small>
               </div>
               <div className="adm-stat-card" style={{ '--stat-accent': '#EE343E' }}>
-                <span>Premium Pass (₹349)</span>
+                <span>Premium Pass (₹649)</span>
                 <strong>{stats.premium}</strong>
                 <small>With workshop access</small>
               </div>
@@ -1215,7 +1628,86 @@ export default function AdminPage() {
                 ? 'No registrations yet. New submissions from /register will appear here.'
                 : 'No registrations match your current filters.'}
             </div>
-          ) : (
+          ) : activeTab === 'workshops' ? (
+          <div key="workshops-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleSaveWorkshops}>
+              <h2>Manage Workshops</h2>
+              <p className="adm-muted">
+                Set how many workshops are available and customize their names. These appear in the Premium Pass registration form.
+              </p>
+              {workshopError && <div className="adm-alert">{workshopError}</div>}
+              {workshopMessage && <div className="adm-success-banner">{workshopMessage}</div>}
+
+              <label className="adm-field">
+                <span>Number of Workshops *</span>
+                <div className="adm-ws-count-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={workshopDrafts.length}
+                    onChange={(e) => handleWorkshopCountChange(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-ghost"
+                    onClick={handleAddWorkshopRow}
+                    disabled={workshopDrafts.length >= 50}
+                  >
+                    + Add Workshop
+                  </button>
+                </div>
+              </label>
+
+              <div className="adm-ws-list">
+                {workshopDrafts.map((wsName, idx) => (
+                  <div key={idx} className="adm-ws-row">
+                    <label className="adm-field adm-ws-field">
+                      <span>Workshop {idx + 1} Name *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder={`e.g. Workshop ${idx + 1}`}
+                        value={wsName}
+                        onChange={(e) => handleWorkshopNameChange(idx, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="adm-btn-danger-ghost adm-ws-remove"
+                      onClick={() => handleRemoveWorkshopRow(idx)}
+                      disabled={workshopDrafts.length <= 1}
+                      title="Remove workshop"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <button type="submit" className="adm-btn-primary" disabled={savingWorkshops}>
+                {savingWorkshops ? 'Saving...' : 'Save Workshops'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-speakers-header">
+                <h2>Current Registration Dropdown ({workshops.length})</h2>
+              </div>
+              <p className="adm-muted" style={{ marginBottom: 14 }}>
+                Attendees selecting the Premium Pass (₹649) will choose one of these workshops:
+              </p>
+              <div className="adm-ws-preview-list">
+                {workshops.map((ws, idx) => (
+                  <div key={ws} className="adm-ws-preview-item">
+                    <span className="adm-ws-badge">{idx + 1}</span>
+                    <strong>{ws}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
             <div className="adm-table-wrap">
               <table className="adm-table">
                 <thead>
