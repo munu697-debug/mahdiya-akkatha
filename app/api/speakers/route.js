@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../lib/admin-auth';
 import { isB2Configured, uploadDataUrlToB2 } from '../../../lib/b2';
 import { invalidateCache } from '../../../lib/cache';
-import { createSpeaker, readSpeakers, SPEAKER_COLORS } from '../../../lib/speakers';
+import { createSpeaker, readSpeakers, reorderSpeakers, SPEAKER_COLORS } from '../../../lib/speakers';
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -39,6 +39,10 @@ export async function POST(request) {
     }
 
     const items = await readSpeakers();
+    const maxOrder = items.reduce(
+      (max, item, idx) => Math.max(max, typeof item.order === 'number' ? item.order : idx),
+      -1
+    );
     const color =
       /^#[0-9A-Fa-f]{6}$/.test(colorInput)
         ? colorInput
@@ -54,6 +58,7 @@ export async function POST(request) {
       role: role || null,
       photo: photoUrl,
       color,
+      order: maxOrder + 1,
       createdAt: new Date().toISOString(),
     };
 
@@ -62,5 +67,30 @@ export async function POST(request) {
     return NextResponse.json({ speaker: record }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'Failed to add speaker.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const orderedIds = Array.isArray(body.orderedIds)
+      ? body.orderedIds.map((id) => String(id).trim()).filter(Boolean)
+      : [];
+
+    if (orderedIds.length === 0) {
+      return NextResponse.json(
+        { error: 'orderedIds array is required.' },
+        { status: 400 }
+      );
+    }
+
+    const speakers = await reorderSpeakers(orderedIds);
+    return NextResponse.json({ speakers });
+  } catch {
+    return NextResponse.json({ error: 'Failed to reorder speakers.' }, { status: 500 });
   }
 }

@@ -234,6 +234,11 @@ export default function AdminPage() {
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [speakerError, setSpeakerError] = useState('');
   const [savingSpeaker, setSavingSpeaker] = useState(false);
+  const [speakersPanelError, setSpeakersPanelError] = useState('');
+  const [reorderingSpeakers, setReorderingSpeakers] = useState(false);
+  const [editingSpeaker, setEditingSpeaker] = useState(null);
+  const [editSpeakerError, setEditSpeakerError] = useState('');
+  const [savingEditSpeaker, setSavingEditSpeaker] = useState(false);
 
   const [galleryTitle, setGalleryTitle] = useState('');
   const [galleryImage, setGalleryImage] = useState('');
@@ -464,6 +469,91 @@ export default function AdminPage() {
     const res = await fetch(`/api/speakers/${id}`, { method: 'DELETE' });
     if (res.ok) {
       setSpeakers((prev) => prev.filter((s) => s.id !== id));
+    }
+  };
+
+  const handleMoveSpeaker = async (fromIndex, toIndex) => {
+    if (
+      fromIndex === toIndex ||
+      toIndex < 0 ||
+      toIndex >= speakers.length ||
+      reorderingSpeakers
+    ) {
+      return;
+    }
+    const previous = speakers;
+    const next = [...speakers];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+
+    setSpeakersPanelError('');
+    setSpeakers(next);
+    setReorderingSpeakers(true);
+    try {
+      const res = await fetch('/api/speakers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: next.map((s) => s.id) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSpeakers(previous);
+        setSpeakersPanelError(data.error || 'Failed to update speaker position.');
+      } else if (Array.isArray(data.speakers)) {
+        setSpeakers(data.speakers);
+      }
+    } catch {
+      setSpeakers(previous);
+      setSpeakersPanelError('Network error while saving speaker order.');
+    } finally {
+      setReorderingSpeakers(false);
+    }
+  };
+
+  const openEditSpeaker = (speaker) => {
+    setEditSpeakerError('');
+    setEditingSpeaker({
+      id: speaker.id,
+      name: speaker.name || '',
+      role: speaker.role || '',
+      color: speaker.color || '',
+      photo: speaker.photo || '',
+    });
+  };
+
+  const handleSaveEditSpeaker = async (e) => {
+    e.preventDefault();
+    if (!editingSpeaker) return;
+    const trimmedName = editingSpeaker.name.trim();
+    if (!trimmedName) {
+      setEditSpeakerError('Guest name is required.');
+      return;
+    }
+    setEditSpeakerError('');
+    setSavingEditSpeaker(true);
+    try {
+      const res = await fetch(`/api/speakers/${editingSpeaker.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          role: editingSpeaker.role.trim(),
+          color: editingSpeaker.color,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEditSpeakerError(data.error || 'Failed to update speaker.');
+      } else {
+        setSpeakers((prev) =>
+          prev.map((s) => (s.id === editingSpeaker.id ? data.speaker : s))
+        );
+        setEditingSpeaker(null);
+      }
+    } catch {
+      setEditSpeakerError('Network error.');
+    } finally {
+      setSavingEditSpeaker(false);
     }
   };
 
@@ -1230,6 +1320,7 @@ export default function AdminPage() {
                   Open Speakers Page ↗
                 </Link>
               </div>
+              {speakersPanelError && <div className="adm-alert">{speakersPanelError}</div>}
               {loading && speakers.length === 0 ? (
                 <div className="adm-speakers-grid" aria-busy="true" aria-label="Loading speakers">
                   {Array.from({ length: 6 }).map((_, idx) => (
@@ -1325,20 +1416,64 @@ export default function AdminPage() {
           </div>
         ) : (
                 <div className="adm-speakers-grid">
-                  {speakers.map((s) => (
+                  {speakers.map((s, idx) => (
                     <div key={s.id} className="adm-speaker-item">
+                      <div className="adm-speaker-order-bar">
+                        <button
+                          type="button"
+                          className="adm-order-btn"
+                          title="Move earlier"
+                          aria-label={`Move ${s.name} earlier`}
+                          disabled={idx === 0 || reorderingSpeakers}
+                          onClick={() => handleMoveSpeaker(idx, idx - 1)}
+                        >
+                          ←
+                        </button>
+                        <select
+                          className="adm-speaker-pos-select"
+                          aria-label={`Position for ${s.name}`}
+                          value={idx}
+                          disabled={reorderingSpeakers}
+                          onChange={(e) => handleMoveSpeaker(idx, Number(e.target.value))}
+                        >
+                          {speakers.map((_, posIdx) => (
+                            <option key={posIdx} value={posIdx}>
+                              #{posIdx + 1}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="adm-order-btn"
+                          title="Move later"
+                          aria-label={`Move ${s.name} later`}
+                          disabled={idx === speakers.length - 1 || reorderingSpeakers}
+                          onClick={() => handleMoveSpeaker(idx, idx + 1)}
+                        >
+                          →
+                        </button>
+                      </div>
                       <div className="adm-speaker-circle" style={{ background: s.color }}>
                         <img src={s.photo} alt={s.name} />
                       </div>
                       <div className="adm-strong">{s.name}</div>
                       {s.role && <div className="adm-muted">{s.role}</div>}
-                      <button
-                        type="button"
-                        className="adm-delete-btn"
-                        onClick={() => handleDeleteSpeaker(s.id)}
-                      >
-                        Remove
-                      </button>
+                      <div className="adm-speaker-actions">
+                        <button
+                          type="button"
+                          className="adm-edit-btn"
+                          onClick={() => openEditSpeaker(s)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-delete-btn"
+                          onClick={() => handleDeleteSpeaker(s.id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1795,6 +1930,112 @@ export default function AdminPage() {
           </>
         )}
       </section>
+
+      {editingSpeaker && (
+        <div
+          className="adm-modal-backdrop"
+          onClick={() => {
+            if (!savingEditSpeaker) setEditingSpeaker(null);
+          }}
+        >
+          <form
+            className="adm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-speaker-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveEditSpeaker}
+          >
+            <div className="adm-modal-head">
+              <h2 id="edit-speaker-title">Edit Speaker</h2>
+              <button
+                type="button"
+                className="adm-modal-close"
+                aria-label="Close edit dialog"
+                disabled={savingEditSpeaker}
+                onClick={() => setEditingSpeaker(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            {editingSpeaker.photo && (
+              <div className="adm-speaker-preview">
+                <div
+                  className="adm-speaker-circle"
+                  style={{ background: editingSpeaker.color || '#51BF9E' }}
+                >
+                  <img src={editingSpeaker.photo} alt={editingSpeaker.name || 'Speaker'} />
+                </div>
+                <span>{editingSpeaker.name || 'Speaker'}</span>
+              </div>
+            )}
+
+            {editSpeakerError && <div className="adm-alert">{editSpeakerError}</div>}
+
+            <label className="adm-field">
+              <span>Guest Name *</span>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Fadil Hudawi"
+                value={editingSpeaker.name}
+                onChange={(e) =>
+                  setEditingSpeaker((prev) => ({ ...prev, name: e.target.value }))
+                }
+              />
+            </label>
+
+            <label className="adm-field">
+              <span>Role / Bio (optional)</span>
+              <input
+                type="text"
+                placeholder="e.g. Author & Historian"
+                value={editingSpeaker.role}
+                onChange={(e) =>
+                  setEditingSpeaker((prev) => ({ ...prev, role: e.target.value }))
+                }
+              />
+            </label>
+
+            <div className="adm-field">
+              <span>Circle Color</span>
+              <div className="adm-swatches">
+                {SPEAKER_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    className={`adm-swatch ${editingSpeaker.color === hex ? 'is-selected' : ''}`}
+                    style={{ background: hex }}
+                    aria-label={`Select color ${hex}`}
+                    onClick={() =>
+                      setEditingSpeaker((prev) => ({ ...prev, color: hex }))
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="adm-modal-actions">
+              <button
+                type="button"
+                className="adm-btn-ghost"
+                disabled={savingEditSpeaker}
+                onClick={() => setEditingSpeaker(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="adm-btn-primary"
+                disabled={savingEditSpeaker}
+              >
+                {savingEditSpeaker ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
