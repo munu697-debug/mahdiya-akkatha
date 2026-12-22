@@ -237,6 +237,8 @@ export default function AdminPage() {
   const [speakersPanelError, setSpeakersPanelError] = useState('');
   const [reorderingSpeakers, setReorderingSpeakers] = useState(false);
   const [editingSpeaker, setEditingSpeaker] = useState(null);
+  const [editSpeakerFile, setEditSpeakerFile] = useState(null);
+  const [editAutoRemoveBg, setEditAutoRemoveBg] = useState(true);
   const [editSpeakerError, setEditSpeakerError] = useState('');
   const [savingEditSpeaker, setSavingEditSpeaker] = useState(false);
 
@@ -512,13 +514,40 @@ export default function AdminPage() {
 
   const openEditSpeaker = (speaker) => {
     setEditSpeakerError('');
+    setEditSpeakerFile(null);
+    setEditAutoRemoveBg(true);
     setEditingSpeaker({
       id: speaker.id,
       name: speaker.name || '',
       role: speaker.role || '',
       color: speaker.color || '',
       photo: speaker.photo || '',
+      newPhoto: '',
     });
+  };
+
+  const handleEditPhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setEditSpeakerError('');
+    setEditSpeakerFile(file);
+    try {
+      const dataUrl = await resizeImageFile(file, 380, editAutoRemoveBg);
+      setEditingSpeaker((prev) => (prev ? { ...prev, newPhoto: dataUrl } : prev));
+    } catch {
+      setEditSpeakerError('Could not read the selected image.');
+    }
+  };
+
+  const handleToggleEditRemoveBg = async (checked) => {
+    setEditAutoRemoveBg(checked);
+    if (!editSpeakerFile) return;
+    try {
+      const dataUrl = await resizeImageFile(editSpeakerFile, 380, checked);
+      setEditingSpeaker((prev) => (prev ? { ...prev, newPhoto: dataUrl } : prev));
+    } catch {
+      setEditSpeakerError('Could not reprocess the selected image.');
+    }
   };
 
   const handleSaveEditSpeaker = async (e) => {
@@ -539,6 +568,7 @@ export default function AdminPage() {
           name: trimmedName,
           role: editingSpeaker.role.trim(),
           color: editingSpeaker.color,
+          ...(editingSpeaker.newPhoto ? { photo: editingSpeaker.newPhoto } : {}),
         }),
       });
       const data = await res.json();
@@ -549,6 +579,7 @@ export default function AdminPage() {
           prev.map((s) => (s.id === editingSpeaker.id ? data.speaker : s))
         );
         setEditingSpeaker(null);
+        setEditSpeakerFile(null);
       }
     } catch {
       setEditSpeakerError('Network error.');
@@ -1959,13 +1990,16 @@ export default function AdminPage() {
               </button>
             </div>
 
-            {editingSpeaker.photo && (
+            {(editingSpeaker.newPhoto || editingSpeaker.photo) && (
               <div className="adm-speaker-preview">
                 <div
                   className="adm-speaker-circle"
                   style={{ background: editingSpeaker.color || '#51BF9E' }}
                 >
-                  <img src={editingSpeaker.photo} alt={editingSpeaker.name || 'Speaker'} />
+                  <img
+                    src={editingSpeaker.newPhoto || editingSpeaker.photo}
+                    alt={editingSpeaker.name || 'Speaker'}
+                  />
                 </div>
                 <span>{editingSpeaker.name || 'Speaker'}</span>
               </div>
@@ -2015,6 +2049,20 @@ export default function AdminPage() {
                 ))}
               </div>
             </div>
+
+            <label className="adm-field">
+              <span>Change Photo (optional)</span>
+              <input type="file" accept="image/*" onChange={handleEditPhotoSelect} />
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#475569', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={editAutoRemoveBg}
+                onChange={(e) => handleToggleEditRemoveBg(e.target.checked)}
+              />
+              <span>Auto-remove white background (best with transparent PNGs)</span>
+            </label>
 
             <div className="adm-modal-actions">
               <button

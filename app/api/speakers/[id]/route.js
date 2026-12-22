@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '../../../../lib/admin-auth';
+import { isB2Configured, uploadDataUrlToB2 } from '../../../../lib/b2';
 import { removeSpeaker, updateSpeaker } from '../../../../lib/speakers';
 
 export async function PATCH(request, context) {
@@ -13,6 +14,7 @@ export async function PATCH(request, context) {
     const name = String(body.name ?? '').trim();
     const role = String(body.role ?? '').trim();
     const colorInput = String(body.color ?? '').trim();
+    const photoInput = String(body.photo ?? '').trim();
 
     if (!name) {
       return NextResponse.json(
@@ -22,10 +24,17 @@ export async function PATCH(request, context) {
     }
 
     const color = /^#[0-9A-Fa-f]{6}$/.test(colorInput) ? colorInput : undefined;
+    const photo = photoInput
+      ? isB2Configured() && photoInput.startsWith('data:image/')
+        ? (await uploadDataUrlToB2(photoInput, 'speakers')).url
+        : photoInput
+      : undefined;
+
     const updated = await updateSpeaker(id, {
       name,
       role: role || null,
       color,
+      photo,
     });
 
     if (!updated) {
