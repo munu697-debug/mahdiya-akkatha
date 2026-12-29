@@ -269,7 +269,7 @@ export default function AdminPage() {
   const [galleryError, setGalleryError] = useState('');
   const [savingGallery, setSavingGallery] = useState(false);
 
-  const fetchAll = useCallback(async ({ fresh = false } = {}) => {
+  const fetchAll = useCallback(async ({ fresh = true } = {}) => {
     setLoading(true);
     const suffix = fresh ? '?fresh=1' : '';
     const opts = fresh ? { cache: 'no-store' } : undefined;
