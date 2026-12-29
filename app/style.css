@@ -839,6 +839,7 @@
   line-height: 0.85;
   color: #f94323;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 .countdown-copy {
   display: flex;

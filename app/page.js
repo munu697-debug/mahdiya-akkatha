@@ -1,10 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ScrollReveal from './components/ScrollReveal';
 import './style.css';
 
 const VENUE_PLAN_IMAGE = ''; // Set to e.g. '/venue-plan.webp' to display an image inside the Venue Plan card
+const TARGET_DATE_IST = '2027-01-01';
+
+/** Returns whole calendar days remaining until TARGET_DATE_IST in Asia/Kolkata, clamped at 0. */
+function getDaysRemainingIST() {
+  const todayIST = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+  const [ty, tm, td] = TARGET_DATE_IST.split('-').map(Number);
+  const [cy, cm, cd] = todayIST.split('-').map(Number);
+  const diffMs = Date.UTC(ty, tm - 1, td) - Date.UTC(cy, cm - 1, cd);
+  return Math.max(0, Math.round(diffMs / 86_400_000));
+}
 
 function ArrowDownRight() {
   return (
@@ -55,6 +71,14 @@ const PASSES = [
 export default function Home() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [daysToGo, setDaysToGo] = useState(null);
+
+  useEffect(() => {
+    const update = () => setDaysToGo(getDaysRemainingIST());
+    update();
+    const id = setInterval(update, 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <main id="home">
@@ -89,9 +113,9 @@ export default function Home() {
           <img className="phone-slice-bottom" src="/landing-phone-bottom.webp?v=7" alt="" width={402} height={1752} decoding="async" />
         </div>
         <div className="countdown-banner" aria-label="Festival countdown">
-          <span className="countdown-number">30</span>
+          <span className="countdown-number">{daysToGo ?? '--'}</span>
           <div className="countdown-copy">
-            <p className="countdown-heading">Days to Go</p>
+            <p className="countdown-heading">{daysToGo === 1 ? 'Day to Go' : 'Days to Go'}</p>
             <p className="countdown-sub">Mahdiyyah Festival<br />of letters 2k26</p>
           </div>
         </div>
