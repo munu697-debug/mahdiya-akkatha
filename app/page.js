@@ -86,7 +86,7 @@ export default function Home() {
         <header className="header">
           <a href="#home" aria-label="Home"><img className="logo" src="/logo.webp" alt="" /></a>
           <nav className={menuOpen ? "nav-open" : ""} aria-label="Main navigation">
-            <a className="active" href="#home">Home</a><a href="#programme">Programme</a><a href="/speakers">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => router.push('/register')}>Registration</button>
+            <a className="active" href="#home">Home</a><a href="#programme">Programme</a><a href="/speakers">Speakers</a><a href="/gallery">Gallery</a><a href="/team">Team</a><button onClick={() => router.push('/register')}>Registration</button>
           </nav>
           <img className="festival-logo" src="/festival-logo.webp" alt="Mahdiyyah Festival of Letters" /><button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
         </header>

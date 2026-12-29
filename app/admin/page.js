@@ -214,6 +214,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState('registrations');
   const [registrations, setRegistrations] = useState([]);
   const [speakers, setSpeakers] = useState([]);
+  const [team, setTeam] = useState([]);
   const [gallery, setGallery] = useState([]);
   const [workshops, setWorkshops] = useState(['Workshop 1', 'Workshop 2']);
   const [workshopDrafts, setWorkshopDrafts] = useState(['Workshop 1', 'Workshop 2']);
@@ -241,6 +242,22 @@ export default function AdminPage() {
   const [editAutoRemoveBg, setEditAutoRemoveBg] = useState(true);
   const [editSpeakerError, setEditSpeakerError] = useState('');
   const [savingEditSpeaker, setSavingEditSpeaker] = useState(false);
+
+  const [teamName, setTeamName] = useState('');
+  const [teamRole, setTeamRole] = useState('');
+  const [teamColor, setTeamColor] = useState('');
+  const [teamPhoto, setTeamPhoto] = useState('');
+  const [teamFile, setTeamFile] = useState(null);
+  const [teamAutoRemoveBg, setTeamAutoRemoveBg] = useState(true);
+  const [teamError, setTeamError] = useState('');
+  const [savingTeam, setSavingTeam] = useState(false);
+  const [teamPanelError, setTeamPanelError] = useState('');
+  const [reorderingTeam, setReorderingTeam] = useState(false);
+  const [editingTeam, setEditingTeam] = useState(null);
+  const [editTeamFile, setEditTeamFile] = useState(null);
+  const [editTeamAutoRemoveBg, setEditTeamAutoRemoveBg] = useState(true);
+  const [editTeamError, setEditTeamError] = useState('');
+  const [savingEditTeam, setSavingEditTeam] = useState(false);
 
   const [galleryTitle, setGalleryTitle] = useState('');
   const [galleryImage, setGalleryImage] = useState('');
@@ -272,6 +289,12 @@ export default function AdminPage() {
         setSpeakers(data.speakers || []);
       });
 
+      const teamPromise = fetch(`/api/team${suffix}`, opts).then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        setTeam(data.team || []);
+      });
+
       const galPromise = fetch(`/api/gallery${suffix}`, opts).then(async (res) => {
         if (!res.ok) return;
         const data = await res.json();
@@ -287,7 +310,7 @@ export default function AdminPage() {
         }
       });
 
-      await Promise.all([regPromise, spkPromise, galPromise, wsPromise]);
+      await Promise.all([regPromise, spkPromise, teamPromise, galPromise, wsPromise]);
     } finally {
       setLoading(false);
     }
@@ -585,6 +608,188 @@ export default function AdminPage() {
       setEditSpeakerError('Network error.');
     } finally {
       setSavingEditSpeaker(false);
+    }
+  };
+
+  const handleTeamPhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setTeamError('');
+    setTeamFile(file);
+    try {
+      const dataUrl = await resizeImageFile(file, 380, teamAutoRemoveBg);
+      setTeamPhoto(dataUrl);
+    } catch {
+      setTeamError('Could not read the selected image.');
+    }
+  };
+
+  const handleToggleTeamRemoveBg = async (checked) => {
+    setTeamAutoRemoveBg(checked);
+    if (!teamFile) return;
+    try {
+      const dataUrl = await resizeImageFile(teamFile, 380, checked);
+      setTeamPhoto(dataUrl);
+    } catch {
+      setTeamError('Could not reprocess the selected image.');
+    }
+  };
+
+  const handleAddTeamMember = async (e) => {
+    e.preventDefault();
+    setTeamError('');
+    if (!teamName.trim() || !teamPhoto) {
+      setTeamError('Please enter a member name and upload a photo.');
+      return;
+    }
+    setSavingTeam(true);
+    try {
+      const res = await fetch('/api/team', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: teamName.trim(),
+          role: teamRole.trim(),
+          color: teamColor,
+          photo: teamPhoto,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTeamError(data.error || 'Failed to add team member.');
+      } else {
+        setTeam((prev) => [...prev, data.member]);
+        setTeamName('');
+        setTeamRole('');
+        setTeamPhoto('');
+        setTeamFile(null);
+        setTeamColor('');
+      }
+    } catch {
+      setTeamError('Network error.');
+    } finally {
+      setSavingTeam(false);
+    }
+  };
+
+  const handleDeleteTeamMember = async (id) => {
+    const res = await fetch(`/api/team/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setTeam((prev) => prev.filter((m) => m.id !== id));
+    }
+  };
+
+  const handleMoveTeamMember = async (fromIndex, toIndex) => {
+    if (
+      fromIndex === toIndex ||
+      toIndex < 0 ||
+      toIndex >= team.length ||
+      reorderingTeam
+    ) {
+      return;
+    }
+    const previous = team;
+    const next = [...team];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+
+    setTeamPanelError('');
+    setTeam(next);
+    setReorderingTeam(true);
+    try {
+      const res = await fetch('/api/team', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: next.map((m) => m.id) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTeam(previous);
+        setTeamPanelError(data.error || 'Failed to update team order.');
+      } else if (Array.isArray(data.team)) {
+        setTeam(data.team);
+      }
+    } catch {
+      setTeam(previous);
+      setTeamPanelError('Network error while saving team order.');
+    } finally {
+      setReorderingTeam(false);
+    }
+  };
+
+  const openEditTeamMember = (member) => {
+    setEditTeamError('');
+    setEditTeamFile(null);
+    setEditTeamAutoRemoveBg(true);
+    setEditingTeam({
+      id: member.id,
+      name: member.name || '',
+      role: member.role || '',
+      color: member.color || '',
+      photo: member.photo || '',
+      newPhoto: '',
+    });
+  };
+
+  const handleEditTeamPhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setEditTeamError('');
+    setEditTeamFile(file);
+    try {
+      const dataUrl = await resizeImageFile(file, 380, editTeamAutoRemoveBg);
+      setEditingTeam((prev) => (prev ? { ...prev, newPhoto: dataUrl } : prev));
+    } catch {
+      setEditTeamError('Could not read the selected image.');
+    }
+  };
+
+  const handleToggleEditTeamRemoveBg = async (checked) => {
+    setEditTeamAutoRemoveBg(checked);
+    if (!editTeamFile) return;
+    try {
+      const dataUrl = await resizeImageFile(editTeamFile, 380, checked);
+      setEditingTeam((prev) => (prev ? { ...prev, newPhoto: dataUrl } : prev));
+    } catch {
+      setEditTeamError('Could not reprocess the selected image.');
+    }
+  };
+
+  const handleSaveEditTeamMember = async (e) => {
+    e.preventDefault();
+    if (!editingTeam) return;
+    const trimmedName = editingTeam.name.trim();
+    if (!trimmedName) {
+      setEditTeamError('Member name is required.');
+      return;
+    }
+    setEditTeamError('');
+    setSavingEditTeam(true);
+    try {
+      const res = await fetch(`/api/team/${editingTeam.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          role: editingTeam.role.trim(),
+          color: editingTeam.color,
+          ...(editingTeam.newPhoto ? { photo: editingTeam.newPhoto } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEditTeamError(data.error || 'Failed to update team member.');
+      } else {
+        setTeam((prev) =>
+          prev.map((m) => (m.id === editingTeam.id ? data.member : m))
+        );
+        setEditingTeam(null);
+        setEditTeamFile(null);
+      }
+    } catch {
+      setEditTeamError('Network error.');
+    } finally {
+      setSavingEditTeam(false);
     }
   };
 
@@ -989,6 +1194,15 @@ export default function AdminPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'team'}
+            className={`adm-tab ${activeTab === 'team' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('team')}
+          >
+            Our Team ({team.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'gallery'}
             className={`adm-tab ${activeTab === 'gallery' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('gallery')}
@@ -1250,6 +1464,178 @@ export default function AdminPage() {
                           type="button"
                           className="adm-delete-btn"
                           onClick={() => handleDeleteGalleryPhoto(p.id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : activeTab === 'team' ? (
+          <div key="team-tab" className="adm-speakers-layout">
+            <form className="adm-panel adm-speaker-form" onSubmit={handleAddTeamMember}>
+              <h2>Add Team Member</h2>
+              <p className="adm-muted">
+                Photos are displayed inside colored festival circles on the Our Team page.
+              </p>
+              {teamError && <div className="adm-alert">{teamError}</div>}
+
+              <label className="adm-field">
+                <span>Member Name *</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Fadil Hudawi"
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                />
+              </label>
+
+              <label className="adm-field">
+                <span>Role / Designation (optional)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Festival Coordinator"
+                  value={teamRole}
+                  onChange={(e) => setTeamRole(e.target.value)}
+                />
+              </label>
+
+              <div className="adm-field">
+                <span>Circle Color</span>
+                <div className="adm-swatches">
+                  <button
+                    type="button"
+                    className={`adm-swatch-auto ${teamColor === '' ? 'is-selected' : ''}`}
+                    onClick={() => setTeamColor('')}
+                  >
+                    Auto
+                  </button>
+                  {SPEAKER_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      className={`adm-swatch ${teamColor === hex ? 'is-selected' : ''}`}
+                      style={{ background: hex }}
+                      aria-label={`Select color ${hex}`}
+                      onClick={() => setTeamColor(hex)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <label className="adm-field">
+                <span>Member Photo * (auto-compressed under 9 MB)</span>
+                <input type="file" accept="image/*" onChange={handleTeamPhotoSelect} />
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#475569', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={teamAutoRemoveBg}
+                  onChange={(e) => handleToggleTeamRemoveBg(e.target.checked)}
+                />
+                <span>Auto-remove white background (best with transparent PNGs)</span>
+              </label>
+
+              {teamPhoto && (
+                <div className="adm-speaker-preview">
+                  <div
+                    className="adm-speaker-circle"
+                    style={{ background: teamColor || SPEAKER_PATTERN[team.length % SPEAKER_PATTERN.length] }}
+                  >
+                    <img src={teamPhoto} alt="Preview" />
+                  </div>
+                  <span>{teamName || 'Preview'}</span>
+                </div>
+              )}
+
+              <button type="submit" className="adm-btn-primary" disabled={savingTeam}>
+                {savingTeam ? 'Saving...' : '+ Add Team Member'}
+              </button>
+            </form>
+
+            <div className="adm-panel">
+              <div className="adm-panel-head">
+                <h2>Published Team ({team.length})</h2>
+                <Link href="/team" className="adm-btn-ghost">
+                  Open Our Team Page ↗
+                </Link>
+              </div>
+              {teamPanelError && <div className="adm-alert">{teamPanelError}</div>}
+              {loading && team.length === 0 ? (
+                <div className="adm-speakers-grid" aria-busy="true" aria-label="Loading team members">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="adm-speaker-item" aria-hidden="true">
+                      <div className="adm-skel adm-skel-circle" />
+                      <div className="adm-skel adm-skel-line" />
+                      <div className="adm-skel adm-skel-line adm-skel-line--sm" />
+                    </div>
+                  ))}
+                </div>
+              ) : team.length === 0 ? (
+                <div className="adm-empty">
+                  No team members added yet. Use the form to add members with their photo and name.
+                </div>
+              ) : (
+                <div className="adm-speakers-grid">
+                  {team.map((m, idx) => (
+                    <div key={m.id} className="adm-speaker-item">
+                      <div className="adm-speaker-order-bar">
+                        <button
+                          type="button"
+                          className="adm-order-btn"
+                          title="Move earlier"
+                          aria-label={`Move ${m.name} earlier`}
+                          disabled={idx === 0 || reorderingTeam}
+                          onClick={() => handleMoveTeamMember(idx, idx - 1)}
+                        >
+                          ←
+                        </button>
+                        <select
+                          className="adm-speaker-pos-select"
+                          aria-label={`Position for ${m.name}`}
+                          value={idx}
+                          disabled={reorderingTeam}
+                          onChange={(e) => handleMoveTeamMember(idx, Number(e.target.value))}
+                        >
+                          {team.map((_, posIdx) => (
+                            <option key={posIdx} value={posIdx}>
+                              #{posIdx + 1}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="adm-order-btn"
+                          title="Move later"
+                          aria-label={`Move ${m.name} later`}
+                          disabled={idx === team.length - 1 || reorderingTeam}
+                          onClick={() => handleMoveTeamMember(idx, idx + 1)}
+                        >
+                          →
+                        </button>
+                      </div>
+                      <div className="adm-speaker-circle" style={{ background: m.color }}>
+                        <img src={m.photo} alt={m.name} />
+                      </div>
+                      <div className="adm-strong">{m.name}</div>
+                      {m.role && <div className="adm-muted">{m.role}</div>}
+                      <div className="adm-speaker-actions">
+                        <button
+                          type="button"
+                          className="adm-edit-btn"
+                          onClick={() => openEditTeamMember(m)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-delete-btn"
+                          onClick={() => handleDeleteTeamMember(m.id)}
                         >
                           Remove
                         </button>
@@ -2079,6 +2465,128 @@ export default function AdminPage() {
                 disabled={savingEditSpeaker}
               >
                 {savingEditSpeaker ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {editingTeam && (
+        <div
+          className="adm-modal-backdrop"
+          onClick={() => {
+            if (!savingEditTeam) setEditingTeam(null);
+          }}
+        >
+          <form
+            className="adm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-team-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveEditTeamMember}
+          >
+            <div className="adm-modal-head">
+              <h2 id="edit-team-title">Edit Team Member</h2>
+              <button
+                type="button"
+                className="adm-modal-close"
+                aria-label="Close edit dialog"
+                disabled={savingEditTeam}
+                onClick={() => setEditingTeam(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            {(editingTeam.newPhoto || editingTeam.photo) && (
+              <div className="adm-speaker-preview">
+                <div
+                  className="adm-speaker-circle"
+                  style={{ background: editingTeam.color || '#51BF9E' }}
+                >
+                  <img
+                    src={editingTeam.newPhoto || editingTeam.photo}
+                    alt={editingTeam.name || 'Team member'}
+                  />
+                </div>
+                <span>{editingTeam.name || 'Team member'}</span>
+              </div>
+            )}
+
+            {editTeamError && <div className="adm-alert">{editTeamError}</div>}
+
+            <label className="adm-field">
+              <span>Member Name *</span>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Fadil Hudawi"
+                value={editingTeam.name}
+                onChange={(e) =>
+                  setEditingTeam((prev) => ({ ...prev, name: e.target.value }))
+                }
+              />
+            </label>
+
+            <label className="adm-field">
+              <span>Role / Designation (optional)</span>
+              <input
+                type="text"
+                placeholder="e.g. Festival Coordinator"
+                value={editingTeam.role}
+                onChange={(e) =>
+                  setEditingTeam((prev) => ({ ...prev, role: e.target.value }))
+                }
+              />
+            </label>
+
+            <div className="adm-field">
+              <span>Circle Color</span>
+              <div className="adm-swatches">
+                {SPEAKER_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    className={`adm-swatch ${editingTeam.color === hex ? 'is-selected' : ''}`}
+                    style={{ background: hex }}
+                    aria-label={`Select color ${hex}`}
+                    onClick={() =>
+                      setEditingTeam((prev) => ({ ...prev, color: hex }))
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            <label className="adm-field">
+              <span>Change Photo (optional)</span>
+              <input type="file" accept="image/*" onChange={handleEditTeamPhotoSelect} />
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#475569', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={editTeamAutoRemoveBg}
+                onChange={(e) => handleToggleEditTeamRemoveBg(e.target.checked)}
+              />
+              <span>Auto-remove white background (best with transparent PNGs)</span>
+            </label>
+
+            <div className="adm-modal-actions">
+              <button
+                type="button"
+                className="adm-btn-ghost"
+                disabled={savingEditTeam}
+                onClick={() => setEditingTeam(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="adm-btn-primary"
+                disabled={savingEditTeam}
+              >
+                {savingEditTeam ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </form>

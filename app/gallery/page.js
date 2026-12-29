@@ -39,7 +39,7 @@ export default function Gallery() {
     <header className="gallery-header">
       <a href="/" className="gallery-logos" aria-label="Mahdiyyah Festival of Letters home"><img src="/gallery-logo.webp" alt="" /><span /><img src="/gallery-festival-logo.webp" alt="Mahdiyyah Festival of Letters" /></a>
       <button className="gallery-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
-      <nav className={menuOpen ? 'gallery-nav open' : 'gallery-nav'} aria-label="Main navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers">Speakers</a><a className="current" href="/gallery" aria-current="page">Gallery</a><button onClick={() => router.push('/register')}>Registration</button></nav>
+      <nav className={menuOpen ? 'gallery-nav open' : 'gallery-nav'} aria-label="Main navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers">Speakers</a><a className="current" href="/gallery" aria-current="page">Gallery</a><a href="/team">Team</a><button onClick={() => router.push('/register')}>Registration</button></nav>
     </header>
     <section className="gallery-hero">
       <div className="gallery-heading"><p>GALLERY</p><h1>Framing the<br /><span>Unwritten.</span></h1></div>

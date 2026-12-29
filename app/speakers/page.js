@@ -45,7 +45,7 @@ export default function SpeakersPage() {
       <header className="speaker-header">
         <a href="/" className="speaker-logos" aria-label="Mahdiyyah Festival of Letters home"><img src="/gallery-logo.webp" alt="" /><span /><img src="/gallery-festival-logo.webp" alt="Mahdiyyah Festival of Letters" /></a>
         <nav className="speaker-nav" aria-label="Main navigation">
-          <a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => router.push('/register')}>Registration</button>
+          <a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><a href="/team">Team</a><button onClick={() => router.push('/register')}>Registration</button>
         </nav>
       </header>
       <div className="speakers-heading"><p>Speakers</p><h1>Voices<br />That<br className="mobile-break" /> Rewrite<br /><span>Narratives.</span></h1></div>
@@ -108,7 +108,7 @@ export default function SpeakersPage() {
         )}
       </section>
       <button className="speaker-menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} />
-      {menuOpen && <nav className="speaker-mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><button onClick={() => { setMenuOpen(false); router.push('/register'); }}>Registration</button></nav>}
+      {menuOpen && <nav className="speaker-mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/#programme">Programme</a><a href="/speakers" aria-current="page">Speakers</a><a href="/gallery">Gallery</a><a href="/team">Team</a><button onClick={() => { setMenuOpen(false); router.push('/register'); }}>Registration</button></nav>}
       <div className="speaker-footer-event-info">
         <p className="speaker-footer-event-date">
           <span className="speaker-footer-date-day">02</span> January 2027
