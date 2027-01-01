@@ -25,6 +25,23 @@ export async function PATCH(request, context) {
       return NextResponse.json({ error: 'Invalid payment status' }, { status: 400 });
     }
     updates.paymentStatus = body.paymentStatus;
+    updates.paidAt = body.paymentStatus === 'unpaid' ? null : new Date().toISOString();
+  }
+
+  if (body.arrived !== undefined) {
+    if (typeof body.arrived !== 'boolean') {
+      return NextResponse.json({ error: 'Invalid arrived flag' }, { status: 400 });
+    }
+    updates.arrived = body.arrived;
+    updates.arrivedAt = body.arrived ? new Date().toISOString() : null;
+  }
+
+  if (body.giftGiven !== undefined) {
+    if (typeof body.giftGiven !== 'boolean') {
+      return NextResponse.json({ error: 'Invalid giftGiven flag' }, { status: 400 });
+    }
+    updates.giftGiven = body.giftGiven;
+    updates.giftGivenAt = body.giftGiven ? new Date().toISOString() : null;
   }
 
   if (Object.keys(updates).length === 0) {

@@ -226,6 +226,11 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [passFilter, setPassFilter] = useState('all');
   const [occFilter, setOccFilter] = useState('all');
+  const [attendanceFilter, setAttendanceFilter] = useState('all');
+  const [attSearch, setAttSearch] = useState('');
+  const [attPassFilter, setAttPassFilter] = useState('all');
+  const [attCheckFilter, setAttCheckFilter] = useState('arrived');
+  const [updatingIds, setUpdatingIds] = useState({});
 
   const [speakerName, setSpeakerName] = useState('');
   const [speakerRole, setSpeakerRole] = useState('');
@@ -419,6 +424,33 @@ export default function AdminPage() {
       setRegistrations((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status } : item))
       );
+    }
+  };
+
+  const handleToggleCheck = async (id, field, checked) => {
+    setUpdatingIds((prev) => ({ ...prev, [`${id}:${field}`]: true }));
+    const payload =
+      field === 'paid'
+        ? { paymentStatus: checked ? 'paid' : 'unpaid' }
+        : { [field]: checked };
+    try {
+      const res = await fetch(`/api/registrations/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRegistrations((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, ...data.registration } : item))
+        );
+      }
+    } finally {
+      setUpdatingIds((prev) => {
+        const next = { ...prev };
+        delete next[`${id}:${field}`];
+        return next;
+      });
     }
   };
 
@@ -932,11 +964,27 @@ export default function AdminPage() {
     }
   };
 
+  const isPaidRecord = (r) => r.paymentStatus === 'paid' || r.paymentStatus === 'verified';
+
+  const matchesCheckFilter = (r, filterValue) => {
+    if (filterValue === 'all') return true;
+    if (filterValue === 'arrived') return Boolean(r.arrived);
+    if (filterValue === 'not_arrived') return !r.arrived;
+    if (filterValue === 'paid') return isPaidRecord(r);
+    if (filterValue === 'unpaid') return !isPaidRecord(r);
+    if (filterValue === 'gift_given') return Boolean(r.giftGiven);
+    if (filterValue === 'gift_pending' || filterValue === 'arrived_no_gift') {
+      return Boolean(r.arrived) && !r.giftGiven;
+    }
+    return true;
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return registrations.filter((r) => {
       if (passFilter !== 'all' && r.passId !== passFilter) return false;
       if (occFilter !== 'all' && r.occupation !== occFilter) return false;
+      if (!matchesCheckFilter(r, attendanceFilter)) return false;
       if (!q) return true;
       return [
         r.id,
@@ -950,19 +998,66 @@ export default function AdminPage() {
         r.course,
         r.workshop,
         r.passName,
+        r.transactionId,
       ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [registrations, search, passFilter, occFilter]);
+  }, [registrations, search, passFilter, occFilter, attendanceFilter]);
+
+  const attFiltered = useMemo(() => {
+    const q = attSearch.trim().toLowerCase();
+    return registrations.filter((r) => {
+      if (attPassFilter !== 'all' && r.passId !== attPassFilter) return false;
+      if (!matchesCheckFilter(r, attCheckFilter)) return false;
+      if (!q) return true;
+      return [
+        r.id,
+        r.name,
+        r.coordinatorName,
+        r.place,
+        r.number,
+        r.email,
+        r.occupation,
+        r.institution,
+        r.course,
+        r.workshop,
+        r.passName,
+        r.transactionId,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [registrations, attSearch, attPassFilter, attCheckFilter]);
 
   const stats = useMemo(() => {
-    const counts = { total: registrations.length, delegate: 0, premium: 0, group: 0, revenue: 0 };
+    const counts = {
+      total: registrations.length,
+      delegate: 0,
+      premium: 0,
+      group: 0,
+      revenue: 0,
+      paidCount: 0,
+      verifiedCount: 0,
+      arrivedCount: 0,
+      notArrivedCount: 0,
+      giftGivenCount: 0,
+      arrivedGiftPendingCount: 0,
+    };
     for (const r of registrations) {
       if (r.passId === 'delegate') counts.delegate += 1;
       else if (r.passId === 'premium') counts.premium += 1;
       else if (r.passId === 'group') counts.group += 1;
       if (r.status !== 'cancelled') counts.revenue += Number(r.passPrice || 0);
+      if (r.paymentStatus === 'paid') counts.paidCount += 1;
+      else if (r.paymentStatus === 'verified') counts.verifiedCount += 1;
+      if (r.arrived) {
+        counts.arrivedCount += 1;
+        if (!r.giftGiven) counts.arrivedGiftPendingCount += 1;
+      } else {
+        counts.notArrivedCount += 1;
+      }
+      if (r.giftGiven) counts.giftGivenCount += 1;
     }
     return counts;
   }, [registrations]);
@@ -981,6 +1076,11 @@ export default function AdminPage() {
       'Institution / Campus',
       'Course / Profession',
       'Workshop',
+      'Arrived',
+      'Paid',
+      'Payment Status',
+      'UTR',
+      'Gift Given',
       'Status',
       'Created At',
     ];
@@ -999,6 +1099,11 @@ export default function AdminPage() {
         r.institution ?? '',
         r.course ?? '',
         r.workshop ?? '',
+        r.arrived ? 'Yes' : 'No',
+        isPaidRecord(r) ? 'Yes' : 'No',
+        r.paymentStatus || 'unpaid',
+        r.transactionId ?? '',
+        r.giftGiven ? 'Yes' : 'No',
         r.status,
         r.createdAt,
       ]
@@ -1015,18 +1120,96 @@ export default function AdminPage() {
     URL.revokeObjectURL(url);
   };
 
-  const exportPdf = async () => {
+  const exportExcel = (
+    records = attFiltered,
+    filePrefix = 'mfl-attendance-report',
+    reportTitle = 'Mahdiyyah Festival — Programme Attendance Report'
+  ) => {
+    const escapeHtml = (val) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const arrivedTotal = records.filter((r) => Boolean(r.arrived)).length;
+    const paidTotal = records.filter((r) => isPaidRecord(r)).length;
+    const giftTotal = records.filter((r) => Boolean(r.giftGiven)).length;
+
+    const rowsHtml = records
+      .map(
+        (r, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(r.id)}</td>
+        <td>${escapeHtml(r.passName)}</td>
+        <td>${Number(r.passPrice || 0)}</td>
+        <td>${escapeHtml(r.coordinatorName || r.name)}</td>
+        <td>${escapeHtml(r.number)}</td>
+        <td>${escapeHtml(r.email ?? '')}</td>
+        <td>${escapeHtml(r.place)}</td>
+        <td>${escapeHtml(r.occupation ?? '')}</td>
+        <td>${escapeHtml(r.institution ?? '')}</td>
+        <td>${escapeHtml(r.course ?? '')}</td>
+        <td>${escapeHtml(r.workshop ?? '')}</td>
+        <td>${r.arrived ? 'Yes' : 'No'}</td>
+        <td>${isPaidRecord(r) ? 'Yes' : 'No'}</td>
+        <td>${escapeHtml(r.paymentStatus || 'unpaid')}</td>
+        <td>${escapeHtml(r.transactionId ?? '')}</td>
+        <td>${r.giftGiven ? 'Yes' : 'No'}</td>
+        <td>${escapeHtml(r.status)}</td>
+        <td>${escapeHtml(r.createdAt)}</td>
+      </tr>`
+      )
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+<head><meta charset="UTF-8" /></head>
+<body>
+  <table border="1" cellspacing="0" cellpadding="4">
+    <tr><th colspan="19" style="font-size:14pt;background:#123de0;color:#ffffff;text-align:left;">${escapeHtml(reportTitle)}</th></tr>
+    <tr>
+      <td colspan="4"><strong>Total in Report:</strong> ${records.length}</td>
+      <td colspan="5"><strong>Arrived to Programme:</strong> ${arrivedTotal}</td>
+      <td colspan="5"><strong>Paid:</strong> ${paidTotal}</td>
+      <td colspan="5"><strong>Gift Given:</strong> ${giftTotal}</td>
+    </tr>
+    <tr style="background:#f1f5f9;font-weight:bold;">
+      <th>#</th><th>ID</th><th>Pass</th><th>Price</th><th>Name</th><th>Phone</th><th>Email</th>
+      <th>Place</th><th>Occupation</th><th>Institution / Campus</th><th>Course / Profession</th>
+      <th>Workshop</th><th>Arrived</th><th>Paid</th><th>Payment Status</th><th>UTR</th>
+      <th>Gift Given</th><th>Status</th><th>Created At</th>
+    </tr>
+    ${rowsHtml}
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob(['\uFEFF', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${filePrefix}-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPdf = async (options = {}) => {
     if (exportingPdf) return;
     setExportingPdf(true);
     try {
       await exportRegistrationsPdf({
-        registrations: filtered,
+        registrations: options.registrations || filtered,
         totalCount: registrations.length,
-        filters: {
+        filters: options.filters || {
           search,
           pass: passFilter,
           occupation: occFilter,
+          attendance: attendanceFilter,
         },
+        reportTitle: options.reportTitle,
+        filePrefix: options.filePrefix,
       });
     } finally {
       setExportingPdf(false);
@@ -1102,8 +1285,21 @@ export default function AdminPage() {
           </button>
           <button
             type="button"
+            className="adm-btn-excel"
+            onClick={() =>
+              exportExcel(
+                filtered,
+                'mfl-registrations',
+                'Mahdiyyah Festival — Registrations Report'
+              )
+            }
+          >
+            ↓ Export Excel
+          </button>
+          <button
+            type="button"
             className="adm-btn-pdf"
-            onClick={exportPdf}
+            onClick={() => exportPdf()}
             disabled={exportingPdf}
           >
             {exportingPdf ? 'Exporting PDF...' : '↓ Export PDF'}
@@ -1181,6 +1377,15 @@ export default function AdminPage() {
             onClick={() => setActiveTab('registrations')}
           >
             Registrations ({registrations.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'attendance'}
+            className={`adm-tab ${activeTab === 'attendance' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('attendance')}
+          >
+            Attendance &amp; Reports ({stats.arrivedCount})
           </button>
           <button
             type="button"
@@ -1976,6 +2181,228 @@ export default function AdminPage() {
               </div>
             </div>
           </div>
+        ) : activeTab === 'attendance' ? (
+          <div key="attendance-tab" className="adm-attendance-section">
+            <div className="adm-stats">
+              <div className="adm-stat-card" style={{ '--stat-accent': '#10b981' }}>
+                <span>Arrived to Programme</span>
+                <strong>{stats.arrivedCount}</strong>
+                <small>
+                  {stats.total > 0
+                    ? `${Math.round((stats.arrivedCount / stats.total) * 100)}% of ${stats.total} registered`
+                    : '0% of total'}
+                </small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#123de0' }}>
+                <span>Paid</span>
+                <strong>{stats.paidCount + stats.verifiedCount}</strong>
+                <small>
+                  {stats.total - (stats.paidCount + stats.verifiedCount)} unpaid remaining
+                </small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#5A2E8E' }}>
+                <span>Gift Given</span>
+                <strong>{stats.giftGivenCount}</strong>
+                <small>{stats.arrivedGiftPendingCount} arrived still pending gift</small>
+              </div>
+              <div className="adm-stat-card" style={{ '--stat-accent': '#f59e0b' }}>
+                <span>Not Arrived Yet</span>
+                <strong>{stats.notArrivedCount}</strong>
+                <small>Registered but not checked in</small>
+              </div>
+            </div>
+
+            <div className="adm-panel">
+              <div className="adm-att-header">
+                <div>
+                  <h2>Programme Attendance &amp; Check-In Report</h2>
+                  <p className="adm-muted">
+                    Filter people who came to the programme, tick check-in boxes, and export the filtered count to Excel or PDF.
+                  </p>
+                </div>
+                <div className="adm-att-export-actions">
+                  <button
+                    type="button"
+                    className="adm-btn-excel"
+                    onClick={() =>
+                      exportExcel(
+                        attFiltered,
+                        'mfl-programme-attendance',
+                        'Mahdiyyah Festival — Programme Attendance Report'
+                      )
+                    }
+                  >
+                    ↓ Export Excel ({attFiltered.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="adm-btn-pdf"
+                    disabled={exportingPdf}
+                    onClick={() =>
+                      exportPdf({
+                        registrations: attFiltered,
+                        filters: {
+                          search: attSearch,
+                          pass: attPassFilter,
+                          attendance: attCheckFilter,
+                        },
+                        reportTitle: 'Mahdiyyah Festival — Programme Attendance Report',
+                        filePrefix: 'mfl-programme-attendance',
+                      })
+                    }
+                  >
+                    {exportingPdf ? 'Exporting PDF...' : `↓ Export PDF (${attFiltered.length})`}
+                  </button>
+                </div>
+              </div>
+
+              <div className="adm-toolbar adm-toolbar--att">
+                <input
+                  type="search"
+                  className="adm-search"
+                  placeholder="Search by name, phone, email, ID, place..."
+                  value={attSearch}
+                  onChange={(e) => setAttSearch(e.target.value)}
+                />
+                <select
+                  value={attCheckFilter}
+                  onChange={(e) => setAttCheckFilter(e.target.value)}
+                  aria-label="Filter by check-in status"
+                >
+                  <option value="arrived">Arrived (Came to Programme)</option>
+                  <option value="all">All Registered</option>
+                  <option value="not_arrived">Not Arrived</option>
+                  <option value="paid">Paid</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="gift_given">Gift Given</option>
+                  <option value="arrived_no_gift">Arrived &amp; Gift Pending</option>
+                </select>
+                <select
+                  value={attPassFilter}
+                  onChange={(e) => setAttPassFilter(e.target.value)}
+                  aria-label="Filter attendance by pass"
+                >
+                  <option value="all">All Passes</option>
+                  <option value="delegate">Delegate Pass</option>
+                  <option value="premium">Premium Pass</option>
+                  <option value="group">Group Pass</option>
+                </select>
+              </div>
+
+              <div className="adm-count-banner">
+                <span>
+                  Filtered Count: <strong>{attFiltered.length}</strong>{' '}
+                  {attFiltered.length === 1 ? 'person' : 'people'}
+                </span>
+                <span>
+                  Arrived: <strong>{attFiltered.filter((r) => Boolean(r.arrived)).length}</strong>
+                </span>
+                <span>
+                  Paid: <strong>{attFiltered.filter((r) => isPaidRecord(r)).length}</strong>
+                </span>
+                <span>
+                  Gift Given: <strong>{attFiltered.filter((r) => Boolean(r.giftGiven)).length}</strong>
+                </span>
+              </div>
+
+              {attFiltered.length === 0 ? (
+                <div className="adm-empty">
+                  No people match this attendance filter.
+                </div>
+              ) : (
+                <div className="adm-table-wrap">
+                  <table className="adm-table">
+                    <thead>
+                      <tr>
+                        <th>ID / Date</th>
+                        <th>Pass</th>
+                        <th>Participant</th>
+                        <th>Contact &amp; Place</th>
+                        <th>Occupation &amp; Workshop</th>
+                        <th>Check-In (Arrived / Paid / Gift)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {attFiltered.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <div className="adm-id">{r.id}</div>
+                            <div className="adm-muted">
+                              {new Date(r.createdAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className="adm-pass-pill"
+                              style={{ background: PASS_COLORS[r.passId] || '#123de0' }}
+                            >
+                              {r.passName}
+                            </span>
+                            <div className="adm-muted">₹{r.passPrice}</div>
+                          </td>
+                          <td>
+                            <div className="adm-strong">{r.coordinatorName || r.name}</div>
+                            <div className="adm-muted">
+                              {r.passId === 'group'
+                                ? 'Group Coordinator'
+                                : r.age
+                                  ? `Age: ${r.age}`
+                                  : 'Age: —'}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{r.number}</div>
+                            {r.email && <div className="adm-muted">{r.email}</div>}
+                            <div className="adm-muted">{r.place}</div>
+                          </td>
+                          <td>
+                            <div className="adm-strong">{r.occupation}</div>
+                            {r.institution && <div className="adm-muted">{r.institution}</div>}
+                            {r.workshop && <div className="adm-muted">{r.workshop}</div>}
+                          </td>
+                          <td>
+                            <div className="adm-check-group">
+                              <label className={`adm-check-pill ${r.arrived ? 'is-checked is-arrived' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(r.arrived)}
+                                  disabled={Boolean(updatingIds[`${r.id}:arrived`])}
+                                  onChange={(e) => handleToggleCheck(r.id, 'arrived', e.target.checked)}
+                                />
+                                <span>Arrived</span>
+                              </label>
+                              <label className={`adm-check-pill ${isPaidRecord(r) ? 'is-checked is-paid' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={isPaidRecord(r)}
+                                  disabled={Boolean(updatingIds[`${r.id}:paid`])}
+                                  onChange={(e) => handleToggleCheck(r.id, 'paid', e.target.checked)}
+                                />
+                                <span>Paid</span>
+                              </label>
+                              <label className={`adm-check-pill ${r.giftGiven ? 'is-checked is-gift' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(r.giftGiven)}
+                                  disabled={Boolean(updatingIds[`${r.id}:giftGiven`])}
+                                  onChange={(e) => handleToggleCheck(r.id, 'giftGiven', e.target.checked)}
+                                />
+                                <span>Gift Given</span>
+                              </label>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           <>
         <div className="adm-stats">
@@ -2072,7 +2499,7 @@ export default function AdminPage() {
                 <span>Total Registrations</span>
                 <strong>{stats.total}</strong>
                 <small>
-                  ₹{stats.revenue.toLocaleString('en-IN')} • {stats.paidCount + stats.verifiedCount} paid
+                  ₹{stats.revenue.toLocaleString('en-IN')} • {stats.paidCount + stats.verifiedCount} paid • {stats.arrivedCount} arrived • {stats.giftGivenCount} gifts
                 </small>
               </div>
               <div className="adm-stat-card" style={{ '--stat-accent': '#5A2E8E' }}>
@@ -2124,6 +2551,33 @@ export default function AdminPage() {
               <option value="Business">Business</option>
               <option value="Others">Others</option>
             </select>
+            <select
+              value={attendanceFilter}
+              onChange={(e) => setAttendanceFilter(e.target.value)}
+              aria-label="Filter by attendance and payment"
+            >
+              <option value="all">All Check-In</option>
+              <option value="arrived">Arrived ({stats.arrivedCount})</option>
+              <option value="not_arrived">Not Arrived ({stats.notArrivedCount})</option>
+              <option value="paid">Paid ({stats.paidCount + stats.verifiedCount})</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="gift_given">Gift Given ({stats.giftGivenCount})</option>
+              <option value="gift_pending">Arrived &amp; Gift Pending</option>
+            </select>
+          </div>
+          <div className="adm-count-banner">
+            <span>
+              Showing <strong>{filtered.length}</strong> of <strong>{registrations.length}</strong> registrations
+            </span>
+            <span>
+              Arrived: <strong>{filtered.filter((r) => Boolean(r.arrived)).length}</strong>
+            </span>
+            <span>
+              Paid: <strong>{filtered.filter((r) => isPaidRecord(r)).length}</strong>
+            </span>
+            <span>
+              Gift Given: <strong>{filtered.filter((r) => Boolean(r.giftGiven)).length}</strong>
+            </span>
           </div>
 
           {loading && registrations.length === 0 ? (
@@ -2136,6 +2590,7 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
+                    <th>Check-In</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -2269,6 +2724,7 @@ export default function AdminPage() {
                     <th>Participant</th>
                     <th>Contact &amp; Place</th>
                     <th>Occupation &amp; Campus</th>
+                    <th>Check-In</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -2315,6 +2771,37 @@ export default function AdminPage() {
                         {r.institution && <div className="adm-muted">{r.institution}</div>}
                         {r.course && <div className="adm-muted">{r.course}</div>}
                         {r.workshop && <div className="adm-muted">{r.workshop}</div>}
+                      </td>
+                      <td>
+                        <div className="adm-check-group">
+                          <label className={`adm-check-pill ${r.arrived ? 'is-checked is-arrived' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(r.arrived)}
+                              disabled={Boolean(updatingIds[`${r.id}:arrived`])}
+                              onChange={(e) => handleToggleCheck(r.id, 'arrived', e.target.checked)}
+                            />
+                            <span>Arrived</span>
+                          </label>
+                          <label className={`adm-check-pill ${isPaidRecord(r) ? 'is-checked is-paid' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={isPaidRecord(r)}
+                              disabled={Boolean(updatingIds[`${r.id}:paid`])}
+                              onChange={(e) => handleToggleCheck(r.id, 'paid', e.target.checked)}
+                            />
+                            <span>Paid</span>
+                          </label>
+                          <label className={`adm-check-pill ${r.giftGiven ? 'is-checked is-gift' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(r.giftGiven)}
+                              disabled={Boolean(updatingIds[`${r.id}:giftGiven`])}
+                              onChange={(e) => handleToggleCheck(r.id, 'giftGiven', e.target.checked)}
+                            />
+                            <span>Gift</span>
+                          </label>
+                        </div>
                       </td>
                       <td>
                         <select

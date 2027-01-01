@@ -77,6 +77,10 @@ export async function POST(request) {
         course: null,
         workshop: null,
         status: 'confirmed',
+        arrived: false,
+        arrivedAt: null,
+        giftGiven: false,
+        giftGivenAt: null,
         ...paymentMeta,
         createdAt: new Date().toISOString(),
       };
@@ -134,6 +138,10 @@ export async function POST(request) {
         course: course || null,
         workshop: passInfo.id === 'premium' ? workshop : null,
         status: 'confirmed',
+        arrived: false,
+        arrivedAt: null,
+        giftGiven: false,
+        giftGivenAt: null,
         ...paymentMeta,
         createdAt: new Date().toISOString(),
       };
