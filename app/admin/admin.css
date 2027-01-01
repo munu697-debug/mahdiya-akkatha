@@ -1116,57 +1116,178 @@
 }
 
 .adm-check-group {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
 }
 
 .adm-check-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #475569;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748b;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.adm-check-pill input {
+.adm-check-pill:hover {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.adm-check-pill.is-saving {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.adm-check-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  accent-color: #123de0;
-  cursor: pointer;
+}
+
+.adm-check-input:focus-visible + .adm-check-box {
+  outline: 2px solid #123de0;
+  outline-offset: 2px;
+}
+
+.adm-check-box {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.adm-check-box svg {
+  width: 10px;
+  height: 10px;
+}
+
+.adm-check-pill.is-checked {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .adm-check-pill.is-checked.is-arrived {
   background: #ecfdf5;
-  border-color: #6ee7b7;
+  border-color: #a7f3d0;
   color: #047857;
 }
 
-.adm-check-pill.is-checked.is-arrived input {
-  accent-color: #059669;
+.adm-check-pill.is-checked.is-arrived .adm-check-box {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
 }
 
 .adm-check-pill.is-checked.is-paid {
   background: #eff6ff;
-  border-color: #93c5fd;
+  border-color: #bfdbfe;
   color: #1d4ed8;
+}
+
+.adm-check-pill.is-checked.is-paid .adm-check-box {
+  background: #123de0;
+  border-color: #123de0;
+  color: #ffffff;
 }
 
 .adm-check-pill.is-checked.is-gift {
   background: #f5f3ff;
-  border-color: #c4b5fd;
+  border-color: #ddd6fe;
   color: #6d28d9;
 }
 
-.adm-check-pill.is-checked.is-gift input {
-  accent-color: #7c3aed;
+.adm-check-pill.is-checked.is-gift .adm-check-box {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #ffffff;
+}
+
+.adm-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.adm-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.adm-page-size select {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: #0f172a;
+}
+
+.adm-page-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.adm-page-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.adm-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.adm-page-indicator {
+  font-size: 12.5px;
+  color: #475569;
 }
 
 @media (max-width: 768px) {

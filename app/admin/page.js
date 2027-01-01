@@ -231,6 +231,9 @@ export default function AdminPage() {
   const [attPassFilter, setAttPassFilter] = useState('all');
   const [attCheckFilter, setAttCheckFilter] = useState('arrived');
   const [updatingIds, setUpdatingIds] = useState({});
+  const [regPage, setRegPage] = useState(1);
+  const [attPage, setAttPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const [speakerName, setSpeakerName] = useState('');
   const [speakerRole, setSpeakerRole] = useState('');
@@ -331,7 +334,7 @@ export default function AdminPage() {
           setCanChangePassword(data.canChangePassword);
         }
         if (data.authenticated) {
-          fetchAll();
+          fetchAll({ fresh: false });
         }
       } finally {
         setAuthChecked(true);
@@ -356,7 +359,7 @@ export default function AdminPage() {
         setAuthenticated(true);
         setPassword('');
         setShowLoginPassword(false);
-        fetchAll();
+        fetchAll({ fresh: false });
       }
     } catch {
       setAuthError('Network error');
@@ -428,11 +431,18 @@ export default function AdminPage() {
   };
 
   const handleToggleCheck = async (id, field, checked) => {
-    setUpdatingIds((prev) => ({ ...prev, [`${id}:${field}`]: true }));
+    const previousRecord = registrations.find((item) => item.id === id);
     const payload =
       field === 'paid'
         ? { paymentStatus: checked ? 'paid' : 'unpaid' }
         : { [field]: checked };
+
+    // Optimistic UI update so ticking feels instant
+    setRegistrations((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...payload } : item))
+    );
+    setUpdatingIds((prev) => ({ ...prev, [`${id}:${field}`]: true }));
+
     try {
       const res = await fetch(`/api/registrations/${id}`, {
         method: 'PATCH',
@@ -443,6 +453,16 @@ export default function AdminPage() {
         const data = await res.json();
         setRegistrations((prev) =>
           prev.map((item) => (item.id === id ? { ...item, ...data.registration } : item))
+        );
+      } else if (previousRecord) {
+        setRegistrations((prev) =>
+          prev.map((item) => (item.id === id ? previousRecord : item))
+        );
+      }
+    } catch {
+      if (previousRecord) {
+        setRegistrations((prev) =>
+          prev.map((item) => (item.id === id ? previousRecord : item))
         );
       }
     } finally {
@@ -1029,6 +1049,118 @@ export default function AdminPage() {
         .some((v) => String(v).toLowerCase().includes(q));
     });
   }, [registrations, attSearch, attPassFilter, attCheckFilter]);
+
+  useEffect(() => {
+    setRegPage(1);
+  }, [search, passFilter, occFilter, attendanceFilter, pageSize]);
+
+  useEffect(() => {
+    setAttPage(1);
+  }, [attSearch, attPassFilter, attCheckFilter, pageSize]);
+
+  const regTotalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const attTotalPages = Math.max(1, Math.ceil(attFiltered.length / pageSize));
+
+  const safeRegPage = Math.min(regPage, regTotalPages);
+  const safeAttPage = Math.min(attPage, attTotalPages);
+
+  const paginatedFiltered = useMemo(() => {
+    const start = (safeRegPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, safeRegPage, pageSize]);
+
+  const paginatedAttFiltered = useMemo(() => {
+    const start = (safeAttPage - 1) * pageSize;
+    return attFiltered.slice(start, start + pageSize);
+  }, [attFiltered, safeAttPage, pageSize]);
+
+  const renderCheckInGroup = (r) => {
+    const items = [
+      { key: 'arrived', label: 'Arrived', checked: Boolean(r.arrived), tone: 'is-arrived' },
+      { key: 'paid', label: 'Paid', checked: isPaidRecord(r), tone: 'is-paid' },
+      { key: 'giftGiven', label: 'Gift', checked: Boolean(r.giftGiven), tone: 'is-gift' },
+    ];
+    return (
+      <div className="adm-check-group">
+        {items.map((item) => (
+          <label
+            key={item.key}
+            className={`adm-check-pill ${item.checked ? `is-checked ${item.tone}` : ''} ${
+              updatingIds[`${r.id}:${item.key}`] ? 'is-saving' : ''
+            }`}
+          >
+            <input
+              type="checkbox"
+              className="adm-check-input"
+              checked={item.checked}
+              disabled={Boolean(updatingIds[`${r.id}:${item.key}`])}
+              onChange={(e) => handleToggleCheck(r.id, item.key, e.target.checked)}
+            />
+            <span className="adm-check-box" aria-hidden="true">
+              {item.checked && (
+                <svg viewBox="0 0 12 12" fill="none">
+                  <path
+                    d="M2.5 6.2L4.9 8.6L9.5 3.6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </span>
+            <span className="adm-check-label">{item.label}</span>
+          </label>
+        ))}
+      </div>
+    );
+  };
+
+  const renderPagination = (currentPage, totalPages, totalItems, onPageChange) => {
+    if (totalItems === 0) return null;
+    const start = (currentPage - 1) * pageSize + 1;
+    const end = Math.min(currentPage * pageSize, totalItems);
+    return (
+      <div className="adm-pagination">
+        <div className="adm-pagination-info">
+          Showing <strong>{start}–{end}</strong> of <strong>{totalItems}</strong>
+        </div>
+        <div className="adm-pagination-controls">
+          <label className="adm-page-size">
+            <span>Rows:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              aria-label="Rows per page"
+            >
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className="adm-page-btn"
+            disabled={currentPage <= 1}
+            onClick={() => onPageChange(currentPage - 1)}
+          >
+            ← Prev
+          </button>
+          <span className="adm-page-indicator">
+            Page <strong>{currentPage}</strong> of {totalPages}
+          </span>
+          <button
+            type="button"
+            className="adm-page-btn"
+            disabled={currentPage >= totalPages}
+            onClick={() => onPageChange(currentPage + 1)}
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const stats = useMemo(() => {
     const counts = {
@@ -2310,6 +2442,7 @@ export default function AdminPage() {
                   No people match this attendance filter.
                 </div>
               ) : (
+                <>
                 <div className="adm-table-wrap">
                   <table className="adm-table">
                     <thead>
@@ -2323,7 +2456,7 @@ export default function AdminPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {attFiltered.map((r) => (
+                      {paginatedAttFiltered.map((r) => (
                         <tr key={r.id}>
                           <td>
                             <div className="adm-id">{r.id}</div>
@@ -2364,42 +2497,14 @@ export default function AdminPage() {
                             {r.institution && <div className="adm-muted">{r.institution}</div>}
                             {r.workshop && <div className="adm-muted">{r.workshop}</div>}
                           </td>
-                          <td>
-                            <div className="adm-check-group">
-                              <label className={`adm-check-pill ${r.arrived ? 'is-checked is-arrived' : ''}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(r.arrived)}
-                                  disabled={Boolean(updatingIds[`${r.id}:arrived`])}
-                                  onChange={(e) => handleToggleCheck(r.id, 'arrived', e.target.checked)}
-                                />
-                                <span>Arrived</span>
-                              </label>
-                              <label className={`adm-check-pill ${isPaidRecord(r) ? 'is-checked is-paid' : ''}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={isPaidRecord(r)}
-                                  disabled={Boolean(updatingIds[`${r.id}:paid`])}
-                                  onChange={(e) => handleToggleCheck(r.id, 'paid', e.target.checked)}
-                                />
-                                <span>Paid</span>
-                              </label>
-                              <label className={`adm-check-pill ${r.giftGiven ? 'is-checked is-gift' : ''}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(r.giftGiven)}
-                                  disabled={Boolean(updatingIds[`${r.id}:giftGiven`])}
-                                  onChange={(e) => handleToggleCheck(r.id, 'giftGiven', e.target.checked)}
-                                />
-                                <span>Gift Given</span>
-                              </label>
-                            </div>
-                          </td>
+                          <td>{renderCheckInGroup(r)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+                {renderPagination(safeAttPage, attTotalPages, attFiltered.length, setAttPage)}
+              </>
               )}
             </div>
           </div>
@@ -2715,6 +2820,7 @@ export default function AdminPage() {
             </div>
           </div>
         ) : (
+            <>
             <div className="adm-table-wrap">
               <table className="adm-table">
                 <thead>
@@ -2730,7 +2836,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((r) => (
+                  {paginatedFiltered.map((r) => (
                     <tr key={r.id}>
                       <td>
                         <div className="adm-id">{r.id}</div>
@@ -2772,37 +2878,7 @@ export default function AdminPage() {
                         {r.course && <div className="adm-muted">{r.course}</div>}
                         {r.workshop && <div className="adm-muted">{r.workshop}</div>}
                       </td>
-                      <td>
-                        <div className="adm-check-group">
-                          <label className={`adm-check-pill ${r.arrived ? 'is-checked is-arrived' : ''}`}>
-                            <input
-                              type="checkbox"
-                              checked={Boolean(r.arrived)}
-                              disabled={Boolean(updatingIds[`${r.id}:arrived`])}
-                              onChange={(e) => handleToggleCheck(r.id, 'arrived', e.target.checked)}
-                            />
-                            <span>Arrived</span>
-                          </label>
-                          <label className={`adm-check-pill ${isPaidRecord(r) ? 'is-checked is-paid' : ''}`}>
-                            <input
-                              type="checkbox"
-                              checked={isPaidRecord(r)}
-                              disabled={Boolean(updatingIds[`${r.id}:paid`])}
-                              onChange={(e) => handleToggleCheck(r.id, 'paid', e.target.checked)}
-                            />
-                            <span>Paid</span>
-                          </label>
-                          <label className={`adm-check-pill ${r.giftGiven ? 'is-checked is-gift' : ''}`}>
-                            <input
-                              type="checkbox"
-                              checked={Boolean(r.giftGiven)}
-                              disabled={Boolean(updatingIds[`${r.id}:giftGiven`])}
-                              onChange={(e) => handleToggleCheck(r.id, 'giftGiven', e.target.checked)}
-                            />
-                            <span>Gift</span>
-                          </label>
-                        </div>
-                      </td>
+                      <td>{renderCheckInGroup(r)}</td>
                       <td>
                         <select
                           className={`adm-status adm-status--${r.status}`}
@@ -2829,6 +2905,8 @@ export default function AdminPage() {
                 </tbody>
               </table>
             </div>
+            {renderPagination(safeRegPage, regTotalPages, filtered.length, setRegPage)}
+            </>
           )}
         </div>
           </>
